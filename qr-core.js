@@ -1,7 +1,7 @@
 var DeliveryQR = (() => {
   'use strict';
   const id = /^[0-9]{1,30}$/;
-  const alias = /^[A-Z0-9][A-Z0-9_-]{0,23}$/;
+  const alias = /^[A-Z0-9][A-Z0-9_ &-]{0,23}$/;
   function parse(raw) {
     if (typeof raw !== 'string' || raw.length > 8192) throw Error('QR ไม่ถูกต้องหรือยาวเกินกำหนด');
     const v = raw.trim().split('$');
@@ -10,7 +10,7 @@ var DeliveryQR = (() => {
     if (v.length > 201) throw Error('QR มีเกิน 100 Invoice');
     const shipment = v[0], unique = new Map();
     for (let i = 1; i < v.length; i += 2) {
-      const customer = v[i].toUpperCase(), invoice = v[i + 1];
+      const customer = v[i].trim().toUpperCase(), invoice = v[i + 1];
       if (!alias.test(customer) || !id.test(invoice)) throw Error('พบรหัสลูกค้าหรือ Invoice ไม่ถูกต้อง');
       if (unique.has(invoice) && unique.get(invoice).customer !== customer)
         throw Error('Invoice เดียวมีรหัสลูกค้าขัดกัน');

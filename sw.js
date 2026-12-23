@@ -1,6 +1,6 @@
 'use strict';
 const PREFIX='delivery-shell:'+self.registration.scope+':';
-const CACHE=PREFIX+'v119';const SHELL=['./index.html','./app.css','./config.js','./qr-core.js','./domain.js?v=119','./app.js?v=119','./xlsx.js','./manifest.webmanifest','./jsQR.js','./npt-v116-192.png','./npt-v116-512.png'];
+const CACHE=PREFIX+'v121';const SHELL=['./index.html','./app.css','./config.js','./qr-core.js','./domain.js?v=121','./app.js?v=121','./xlsx.js','./manifest.webmanifest','./jsQR.js','./npt-v116-192.png','./npt-v116-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url),allowed=SHELL.some(p=>new URL(p,self.registration.scope).pathname===u.pathname);
