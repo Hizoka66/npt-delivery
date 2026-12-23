@@ -12,3 +12,5 @@ img.logo{display:block;object-fit:cover;border-radius:25%;background:#082452}
 .access .warn{color:#ab3021}
 dialog .stack{min-width:0;max-width:100%}
 dialog .btn{min-height:42px}
+
+.home-title img.logo{width:112px;height:112px;border-radius:23%;box-shadow:0 8px 20px #102e611c;margin-bottom:18px}.launch{font-size:17px;box-shadow:0 3px 10px #112e6106}.launch::after{content:"";width:8px;height:8px;border-top:2px solid #6383ab;border-right:2px solid #6383ab;transform:rotate(45deg);margin-left:auto;margin-right:6px}.launch:focus-visible{outline:3px solid #275edc;outline-offset:2px}

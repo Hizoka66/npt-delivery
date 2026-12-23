@@ -60,34 +60,33 @@ const cust=(id)=> (data.customers||[]).find(c=>c.id===id)||{name:id};
 const user=(id)=> (data.users||[]).find(c=>c.id===id)||{};
 function account(v,persist){token=v;const keep=demo&&persist;store(sessionStorage,'token',keep?null:v);store(localStorage,'token',keep?v:null);}
 function stopGps(){if(gpsWatch!==null)navigator.geolocation?.clearWatch(gpsWatch);gpsWatch=null;}
-function brand(h='NPT Delivery Tracking',sub=''){return '<div class="row"><img class="logo" alt="NPT" src="./npt-192.png"><div><h2>'+E(h)+'</h2>'+(sub?'<small>'+E(sub)+'</small>':'')+'</div></div>';}
+function brand(h='NPT Delivery Tracking',sub=''){return '<div class="row"><img class="logo" alt="NPT" src="./npt-v116-192.png"><div><h2>'+E(h)+'</h2>'+(sub?'<small>'+E(sub)+'</small>':'')+'</div></div>';}
 function showHome(){
- root.innerHTML='<main class="home"><div class="stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-192.png"><h1>NPT Delivery Tracking</h1><p class="muted">ระบบทดสอบ • ใช้ข้อมูลจำลองเท่านั้น</p></div>'+
- '<button class="launch" data-act="login-page" data-arg="driver"><i>▱</i><b>พนักงานขับรถ</b></button><button class="launch" data-act="login-page" data-arg="admin"><i>♙</i><b>ผู้ดูแลระบบ</b></button>'+
- '<button class="launch" data-act="customer"><i>↗</i><b>ติดตามการจัดส่ง</b></button><div class="banner"><b>ติดตั้งแอป NPT Delivery Tracking</b><br>กด “ติดตั้งแอป” หรือเลือก “เพิ่มไปยังหน้าจอหลัก” จากเมนูเบราว์เซอร์ '+B('ติดตั้งแอป','install','subtle')+'</div>'+
+ root.innerHTML='<main class="home"><div class="stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-v116-512.png"><h1>NPT Delivery Tracking</h1><p class="muted">ระบบทดสอบ • ใช้ข้อมูลจำลองเท่านั้น</p></div>'+
+ '<button class="launch" data-act="login-page" data-arg="driver"><i><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M2 17V5h12v12H8m-4 0H2m12-9h4l4 5v4h-2m-4 0h-2m1-4h7"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></i><b>พนักงานขับรถ</b></button><button class="launch" data-act="login-page" data-arg="admin"><i><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg></i><b>ผู้ดูแลระบบ</b></button>'+
  (demo?'<small>โหมดสาธิต • ใช้ข้อมูลจำลองเท่านั้น</small>':'')+'</div></main>';
 }
 function showLogin(){
  const a=roleWanted==='admin';
- root.innerHTML='<main class="home"><div class="stack">'+B('← กลับ','home')+'<section class="card stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-192.png"><h2>'+E(a?'Admin Sign In':'เข้าสู่ระบบสำหรับพนักงานขับรถ')+'</h2><small>'+E(a?'ลงชื่อเข้าใช้บัญชีผู้ดูแล':'กรอกเบอร์โทรและ PIN 4 หลัก')+'</small></div>'+
+ root.innerHTML='<main class="home"><div class="stack">'+B('← กลับ','home')+'<section class="card stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-v116-512.png"><h2>'+E(a?'Admin Sign In':'เข้าสู่ระบบสำหรับพนักงานขับรถ')+'</h2><small>'+E(a?'ลงชื่อเข้าใช้บัญชีผู้ดูแล':'กรอกเบอร์โทรและ PIN 4 หลัก')+'</small></div>'+
  '<form id="login" class="stack">'+textField(a?'Phone Number *':'เบอร์โทรศัพท์ *','phone','','required inputmode="tel" autocomplete="username"')+
  '<label>'+E(a?'รหัสผ่าน *':'PIN (4 หลัก) *')+'<input type="password" name="pin" required '+(a?'':'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" ')+'autocomplete="current-password"></label>'+
  (demo?'<label class="check"><input name="remember" type="checkbox"> จดจำการเข้าใช้งานในโหมดสาธิต</label>':'<small>เซสชันจริงใช้เฉพาะแท็บนี้</small>')+'<button class="btn primary wide">'+(a?'Sign In':'เข้าสู่ระบบ')+'</button></form>'+
  (demo?'<div class="banner">บัญชีสาธิต: '+(a?'0800000100':'0800000101 หรือ 0800000102')+' • PIN 1234<br>'+B('กรอกบัญชีสาธิต','demo-login','subtle')+'</div>':'')+
- '<output class="result error" id="login-error" aria-live="polite"></output></section></div></main>';
+ '<output class="result error" id="login-error" aria-live="polite"></output></section>'+(window.matchMedia?.('(display-mode: standalone)').matches?'':B('ติดตั้งแอป','install','subtle wide'))+'</div></main>';
 }
 function showCustomer(){
  const t=trackResult;
  const state=['PENDING','IN_TRANSIT',t?.status==='FAILED'?'FAILED':'DONE'];
  const times=t?[t.createdAt,t.startedAt,t.endedAt]:[];
- root.innerHTML='<header class="top"><div class="row space"><div class="driver-title"><img class="logo" alt="NPT" src="./npt-192.png"><h2>ติดตามการจัดส่ง</h2></div>'+B('หน้าหลัก','home')+'</div></header><main class="customer stack"><form class="card stack" id="track-form">'+textField('เลข Invoice'+((scanToken&&!demo)?'':' *'),'invoice',submittedInvoice,'inputmode="numeric" '+((scanToken&&!demo)?'':'required'))+
+ root.innerHTML='<header class="top"><div class="row space"><div class="driver-title"><img class="logo" alt="NPT" src="./npt-v116-192.png"><h2>ติดตามการจัดส่ง</h2></div>'+B('หน้าหลัก','home')+'</div></header><main class="customer stack"><form class="card stack" id="track-form">'+textField('เลข Invoice'+((scanToken&&!demo)?'':' *'),'invoice',submittedInvoice,'inputmode="numeric" '+((scanToken&&!demo)?'':'required'))+
  '<button class="btn primary wide">⌕ ติดตาม</button></form>'+
  (demo?'<div class="banner">ลอง Invoice 7100000092 เพื่อดูงานที่ส่งแล้ว</div>':'')+
  (t?'<section class="card stack"><div class="row space"><div><small>Invoice No.</small><h2>'+E(t.invoice)+'</h2></div>'+tag(t.status)+'</div><div class="row space"><p>ลูกค้า: '+E(t.customer)+'</p><p>วันที่ส่ง: '+thai(t.date)+'</p></div><details open><summary>สถานะการจัดส่ง</summary><ol class="timeline">'+state.map((s,i)=>'<li class="'+(times[i]?'on':'')+(times[i]&&s==='FAILED'?' fail':'')+'"><b>'+E(D.labels[s])+'</b><br><small>'+E(times[i]?thai(times[i]):'–')+'</small></li>').join('')+'</ol></details></section>':'')+'</main>';
 }
 function driverShell(html){
  const me=data.me||{};
- root.innerHTML='<header class="top"><div class="row space"><div class="driver-title"><img class="logo" alt="NPT" src="./npt-192.png"><div><h2>Delivery Tracking</h2><small>'+E(me.name)+' • '+E(me.plate||'–')+'</small></div></div>'+B('ออก','logout')+'</div></header><main class="driver stack">'+html+'</main>';
+ root.innerHTML='<header class="top"><div class="row space"><div class="driver-title"><img class="logo" alt="NPT" src="./npt-v116-192.png"><div><h2>Delivery Tracking</h2><small>'+E(me.name)+' • '+E(me.plate||'–')+'</small></div></div>'+B('ออก','logout')+'</div></header><main class="driver stack">'+html+'</main>';
 }
 function showDriver(){
  const all=data.jobs||[],me=data.me||{},j=all.find(x=>x.id===selected);
@@ -345,7 +344,6 @@ document.addEventListener('click',async ev=>{
  try{
   if(act==='home'){screen='home';history.replaceState(null,'',location.pathname+location.search);render();}
   else if(act==='login-page'){roleWanted=arg;screen='login';render();}
-  else if(act==='customer'){screen='customer';scanToken='';submittedInvoice='';trackResult=null;render();}
   else if(act==='logout'){await leave();}
   else if(act==='demo-login'){const f=$('#login');f.elements.phone.value=roleWanted==='admin'?'0800000100':'0800000101';f.elements.pin.value='1234';f.requestSubmit();}
   else if(act==='nav'){page=arg;render();}
