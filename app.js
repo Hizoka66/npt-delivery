@@ -60,16 +60,16 @@ const cust=(id)=> (data.customers||[]).find(c=>c.id===id)||{name:id};
 const user=(id)=> (data.users||[]).find(c=>c.id===id)||{};
 function account(v,persist){token=v;const keep=demo&&persist;store(sessionStorage,'token',keep?null:v);store(localStorage,'token',keep?v:null);}
 function stopGps(){if(gpsWatch!==null)navigator.geolocation?.clearWatch(gpsWatch);gpsWatch=null;}
-function brand(h='NPT Delivery Tracking',sub=''){return '<div class="row"><span class="logo">▣</span><div><h2>'+E(h)+'</h2>'+(sub?'<small>'+E(sub)+'</small>':'')+'</div></div>';}
+function brand(h='NPT Delivery Tracking',sub=''){return '<div class="row"><img class="logo" alt="NPT" src="./npt-192.png"><div><h2>'+E(h)+'</h2>'+(sub?'<small>'+E(sub)+'</small>':'')+'</div></div>';}
 function showHome(){
- root.innerHTML='<main class="home"><div class="stack"><div class="home-title"><span class="logo">▣</span><h1>NPT Delivery Tracking</h1><p class="muted">ระบบทดสอบ • ใช้ข้อมูลจำลองเท่านั้น</p></div>'+
+ root.innerHTML='<main class="home"><div class="stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-192.png"><h1>NPT Delivery Tracking</h1><p class="muted">ระบบทดสอบ • ใช้ข้อมูลจำลองเท่านั้น</p></div>'+
  '<button class="launch" data-act="login-page" data-arg="driver"><i>▱</i><b>พนักงานขับรถ</b></button><button class="launch" data-act="login-page" data-arg="admin"><i>♙</i><b>ผู้ดูแลระบบ</b></button>'+
  '<button class="launch" data-act="customer"><i>↗</i><b>ติดตามการจัดส่ง</b></button><div class="banner"><b>ติดตั้งแอป NPT Delivery Tracking</b><br>กด “ติดตั้งแอป” หรือเลือก “เพิ่มไปยังหน้าจอหลัก” จากเมนูเบราว์เซอร์ '+B('ติดตั้งแอป','install','subtle')+'</div>'+
  (demo?'<small>โหมดสาธิต • ใช้ข้อมูลจำลองเท่านั้น</small>':'')+'</div></main>';
 }
 function showLogin(){
  const a=roleWanted==='admin';
- root.innerHTML='<main class="home"><div class="stack">'+B('← กลับ','home')+'<section class="card stack"><div class="home-title"><h2>'+E(a?'Admin Sign In':'เข้าสู่ระบบสำหรับพนักงานขับรถ')+'</h2><small>'+E(a?'ลงชื่อเข้าใช้บัญชีผู้ดูแล':'กรอกเบอร์โทรและ PIN 4 หลัก')+'</small></div>'+
+ root.innerHTML='<main class="home"><div class="stack">'+B('← กลับ','home')+'<section class="card stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-192.png"><h2>'+E(a?'Admin Sign In':'เข้าสู่ระบบสำหรับพนักงานขับรถ')+'</h2><small>'+E(a?'ลงชื่อเข้าใช้บัญชีผู้ดูแล':'กรอกเบอร์โทรและ PIN 4 หลัก')+'</small></div>'+
  '<form id="login" class="stack">'+textField(a?'Phone Number *':'เบอร์โทรศัพท์ *','phone','','required inputmode="tel" autocomplete="username"')+
  '<label>'+E(a?'รหัสผ่าน *':'PIN (4 หลัก) *')+'<input type="password" name="pin" required '+(a?'':'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" ')+'autocomplete="current-password"></label>'+
  (demo?'<label class="check"><input name="remember" type="checkbox"> จดจำการเข้าใช้งานในโหมดสาธิต</label>':'<small>เซสชันจริงใช้เฉพาะแท็บนี้</small>')+'<button class="btn primary wide">'+(a?'Sign In':'เข้าสู่ระบบ')+'</button></form>'+
@@ -80,20 +80,20 @@ function showCustomer(){
  const t=trackResult;
  const state=['PENDING','IN_TRANSIT',t?.status==='FAILED'?'FAILED':'DONE'];
  const times=t?[t.createdAt,t.startedAt,t.endedAt]:[];
- root.innerHTML='<header class="top"><div class="row space"><h2>ติดตามการจัดส่ง</h2>'+B('หน้าหลัก','home')+'</div></header><main class="customer stack"><form class="card stack" id="track-form">'+textField('เลข Invoice'+((scanToken&&!demo)?'':' *'),'invoice',submittedInvoice,'inputmode="numeric" '+((scanToken&&!demo)?'':'required'))+
+ root.innerHTML='<header class="top"><div class="row space"><div class="driver-title"><img class="logo" alt="NPT" src="./npt-192.png"><h2>ติดตามการจัดส่ง</h2></div>'+B('หน้าหลัก','home')+'</div></header><main class="customer stack"><form class="card stack" id="track-form">'+textField('เลข Invoice'+((scanToken&&!demo)?'':' *'),'invoice',submittedInvoice,'inputmode="numeric" '+((scanToken&&!demo)?'':'required'))+
  '<button class="btn primary wide">⌕ ติดตาม</button></form>'+
  (demo?'<div class="banner">ลอง Invoice 7100000092 เพื่อดูงานที่ส่งแล้ว</div>':'')+
  (t?'<section class="card stack"><div class="row space"><div><small>Invoice No.</small><h2>'+E(t.invoice)+'</h2></div>'+tag(t.status)+'</div><div class="row space"><p>ลูกค้า: '+E(t.customer)+'</p><p>วันที่ส่ง: '+thai(t.date)+'</p></div><details open><summary>สถานะการจัดส่ง</summary><ol class="timeline">'+state.map((s,i)=>'<li class="'+(times[i]?'on':'')+(times[i]&&s==='FAILED'?' fail':'')+'"><b>'+E(D.labels[s])+'</b><br><small>'+E(times[i]?thai(times[i]):'–')+'</small></li>').join('')+'</ol></details></section>':'')+'</main>';
 }
 function driverShell(html){
  const me=data.me||{};
- root.innerHTML='<header class="top"><div class="row space"><div><h2>ระบบแพลตฟอร์มขนส่งสินค้า</h2><small>'+E(me.name)+' • '+E(me.plate||'–')+'</small></div>'+B('ออก','logout')+'</div></header><main class="driver stack">'+html+'</main>';
+ root.innerHTML='<header class="top"><div class="row space"><div class="driver-title"><img class="logo" alt="NPT" src="./npt-192.png"><div><h2>Delivery Tracking</h2><small>'+E(me.name)+' • '+E(me.plate||'–')+'</small></div></div>'+B('ออก','logout')+'</div></header><main class="driver stack">'+html+'</main>';
 }
 function showDriver(){
  const all=data.jobs||[],me=data.me||{},j=all.find(x=>x.id===selected);
  if(!j){
  const buckets=[['IN_TRANSIT','กำลังส่ง',x=>x.driverId===me.id&&x.status==='IN_TRANSIT'],['FAILED','ส่งงานไม่สำเร็จ',x=>x.driverId===me.id&&x.status==='FAILED'],['DONE','เอกสารที่ได้รับมอบ',x=>x.receiverId===me.id],['DONE','ประวัติส่งสำเร็จ',x=>x.driverId===me.id&&x.status==='DONE']];
- driverShell(B('⌗  สแกน QR งาน','scan-open','primary wide')+B('⟳  รีเฟรชข้อมูล / เปิดงานล่าสุด','refresh','wide')+
+ driverShell((gpsWatch===null?'':B('หยุดแชร์ GPS','gps-live','wide'))+B('⌗  สแกน QR งาน','scan-open','primary wide')+B('ตั้งค่าสิทธิ์กล้องและ GPS','permissions','subtle wide')+B('⟳  รีเฟรชข้อมูล / เปิดงานล่าสุด','refresh','wide')+
  (all.length?buckets.map(([state,title,pred],i)=>{
    const list=all.filter(pred);if(!list.length)return '';
    const cards=list.map(x=>'<button type="button" class="card job" data-act="job" data-arg="'+E(x.id)+'"><span class="row space"><b>'+E(x.invoice)+'</b>'+tag(x.status)+'</span><small>'+E(x.customer)+' · '+E(cust(x.customer).code||'–')+'<br>♧ '+thai(x.date)+'</small></button>').join('');
@@ -210,12 +210,66 @@ function showInvoices(id){
  '<button class="btn primary">+ เพิ่ม Invoice</button><output class="result error"></output></form>'+
  jobs.map(j=>'<div class="card row space"><div><b>'+E(j.invoice)+'</b><br>'+tag(j.status)+'</div>'+B('ลบ','archive','danger','Jobs:'+j.id)+'</div>').join(''));
 }
-function stopCamera(){if(videoStream){videoStream.getTracks().forEach(t=>t.stop());videoStream=null;}}
+const permissionHelp='เปิดลิงก์ใน Chrome แล้วแตะไอคอนข้างแถบที่อยู่ → สิทธิ์ • ตรวจสิทธิ์ของ Chrome ในการตั้งค่ามือถือด้วย';
+function cameraIssue(e){
+ if(['NotAllowedError','SecurityError'].includes(e.name))return 'กล้องถูกปฏิเสธหรือถูกบล็อก '+permissionHelp;
+ if(e.name==='NotReadableError')return 'กล้องอาจถูกใช้อยู่ ปิดแอปกล้องอื่นแล้วลองใหม่';
+ if(e.name==='NotFoundError')return 'ไม่พบกล้อง ลองถ่ายรูปหรืออัปโหลดรูป QR';
+ return 'เปิดกล้องไม่ได้ '+permissionHelp;
+}
+function locationIssue(e){
+ return e.code===1?'ไม่ได้รับสิทธิ์ตำแหน่ง '+permissionHelp:e.code===3?'หมดเวลาหาตำแหน่ง ลองใหม่ในที่โล่ง':'เปิดตำแหน่งในมือถือแล้วลองอีกครั้ง';
+}
+async function getLens(){
+ if(!navigator.mediaDevices?.getUserMedia)throw Error('camera unavailable');
+ try{return await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});}
+ catch(e){if(!['NotFoundError','OverconstrainedError','TypeError'].includes(e.name))throw e;
+ return navigator.mediaDevices.getUserMedia({video:true,audio:false});}
+}
+function devicePanel(){
+ if(screen!=='driver')return;
+ openDialog('สิทธิ์ของคนขับ',`<div class="access stack">
+ <section><h3>กล้อง</h3><p>ใช้สแกน QR รับงาน เมื่อทดสอบแล้วกล้องจะปิดทันที</p>
+ ${B('ขอสิทธิ์กล้อง','allow-camera','primary wide')}<output id="access-camera" aria-live="polite"></output></section>
+ <section><h3>ตำแหน่ง GPS</h3><p>ทดสอบการอ่านตำแหน่งบนเครื่องเท่านั้น เมื่อต้องการส่งพิกัด ให้กดบันทึกหรือแชร์ในงานที่กำลังส่ง</p>
+ ${B('ขอสิทธิ์ GPS','allow-gps','primary wide')}<output id="access-gps" aria-live="polite"></output></section>
+ <small>หากเปิดจากแอปแชตแล้วไม่มีคำขอ ให้เปิดลิงก์นี้ใน Chrome</small>
+ ${B('ไปหน้างาน','dialog-close','wide')}</div>`);
+ for(const name of ['camera','gps']){
+  const out=$('#access-'+name);
+  if(navigator.permissions?.query)navigator.permissions.query({name:name==='gps'?'geolocation':'camera'}).then(p=>{
+   if(!out.isConnected||out.textContent)return;
+   if(p.state==='granted')out.textContent='อนุญาตแล้ว';
+   if(p.state==='denied')out.textContent='ถูกบล็อก • '+permissionHelp;
+  }).catch(()=>{});
+ }
+}
+async function requestAccess(kind,button){
+ if(screen!=='driver'||button.disabled)return;
+ const out=$('#access-'+kind);if(!out)return;
+ button.disabled=true;out.textContent='กำลังตรวจสอบ…';out.className='';
+ try{
+  if(kind==='camera'){
+   const stream=await getLens();stream.getTracks().forEach(t=>t.stop());
+   out.textContent='เปิดกล้องได้ • ปิดกล้องทดสอบแล้ว';
+  }else{
+   if(!navigator.geolocation){out.textContent='ไม่พบ GPS • '+permissionHelp;return;}
+   await new Promise((ok,fail)=>navigator.geolocation.getCurrentPosition(()=>ok(),fail,{timeout:15000,maximumAge:0,enableHighAccuracy:true}));
+   out.textContent='อ่านตำแหน่งได้ • ยังไม่ได้แชร์พิกัด';
+  }
+ }catch(e){out.className='warn';out.textContent=kind==='camera'?cameraIssue(e):locationIssue(e);}
+ finally{button.disabled=false;}
+}
+let lensRun=0;
+function stopCamera(){lensRun++;
+ const video=$('#camera');if(video){video.srcObject=null;video.hidden=true;}
+ const hint=$('#camera-hint');if(hint)hint.hidden=false;
+ if(videoStream){videoStream.getTracks().forEach(t=>t.stop());videoStream=null;}}
 dlg.addEventListener('close',stopCamera);
 function scanStatus(message,error=false){const el=$('#scan-status');if(el){el.textContent=message;el.classList.toggle('error',error);}}
 function startScan(){
  openDialog('สแกน QR งาน','<div class="scan-view"><video id="camera" autoplay playsinline muted hidden></video><canvas id="canvas"></canvas><span id="camera-hint">กดเปิดกล้อง หรือเลือกรูป QR</span></div>'+
- '<div class="row">'+B('เปิดกล้อง','camera','subtle')+'<label class="btn">อัปโหลดรูป QR<input id="qr-file" type="file" accept="image/*" hidden></label></div>'+
+ '<div class="row">'+B('เปิดกล้อง','camera','subtle')+'<label class="btn">ถ่ายรูป QR<input id="qr-photo" type="file" accept="image/*" capture="environment" hidden></label><label class="btn">อัปโหลดรูป QR<input id="qr-file" type="file" accept="image/*" hidden></label></div>'+
  '<form id="scan-form" class="stack">'+txt('ข้อความ QR / เครื่องสแกน','raw','','required maxlength="8192"')+
  (demo?B('ใส่ QR ตัวอย่าง 6 Invoice','qr-demo','subtle'):'')+'<button class="btn primary wide">รับงานจาก QR</button><output id="scan-status" class="result" aria-live="polite"></output></form>');
 }
@@ -238,20 +292,20 @@ async function scanRaw(raw){
  }finally{busy=false;}
 }
 async function startCamera(){
- if(!navigator.mediaDevices?.getUserMedia||!window.jsQR){scanStatus('เบราว์เซอร์เปิดกล้องไม่ได้ ลองใช้ HTTPS หรืออัปโหลดรูป QR',true);return;}
- stopCamera();
+ if(!window.jsQR){scanStatus('โหลดตัวอ่าน QR ไม่สำเร็จ ลองรีเฟรชหน้าเว็บ',true);return;}
+ stopCamera();const run=lensRun;scanStatus('กำลังเปิดกล้อง…');
  try{
   const v=$('#camera'), h=$('#camera-hint');
-  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-  if(!dlg.open||!v?.isConnected){stream.getTracks().forEach(x=>x.stop());return;}
-  videoStream=stream;v.srcObject=stream;v.hidden=false;h.hidden=true;await v.play();
+  const stream=await getLens();
+  if(run!==lensRun||!dlg.open||!v?.isConnected){stream.getTracks().forEach(x=>x.stop());return;}
+  scanStatus('');videoStream=stream;v.srcObject=stream;v.hidden=false;h.hidden=true;await v.play();
   const tick=()=>{
    if(videoStream!==stream||!dlg.open||!v.isConnected)return;
    try{const raw=decodeFrame(v);if(raw){v.hidden=true;h.hidden=false;h.textContent='อ่าน QR แล้ว';const t=$('#scan-form textarea');t.value=raw;scanRaw(raw);return;}}catch{}
    setTimeout(tick,240);
   };
   tick();
- }catch{stopCamera();scanStatus('ไม่สามารถเปิดกล้องได้ ตรวจสิทธิ์กล้องหรือเลือกอัปโหลดรูป QR',true);}
+ }catch(e){if(run===lensRun){stopCamera();scanStatus(cameraIssue(e),true);}}
 }
 async function imageScan(file){
  if(!file||!window.jsQR)return;
@@ -271,15 +325,15 @@ async function gpsWrite(pos){
 }
 function gpsOnce(){
  if(!navigator.geolocation){notice('เบราว์เซอร์นี้ไม่มี GPS');return;}
- navigator.geolocation.getCurrentPosition(p=>gpsWrite(p).then(()=>notice('บันทึก GPS แล้ว')).catch(e=>notice(e.message)),()=>notice('ไม่สามารถอ่าน GPS ได้ ตรวจสิทธิ์ตำแหน่ง'),{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+ navigator.geolocation.getCurrentPosition(p=>!document.hidden&&screen==='driver'&&gpsWrite(p).then(()=>notice('บันทึก GPS แล้ว')).catch(e=>notice(e.message)),e=>notice(locationIssue(e)),{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
 }
 function gpsLive(){
  if(gpsWatch!==null){stopGps();render();notice('หยุดแชร์ GPS แล้ว');return;}
  if(!navigator.geolocation){notice('เบราว์เซอร์นี้ไม่มี GPS');return;}
- let last=0;gpsWatch=navigator.geolocation.watchPosition(p=>{if(document.hidden||Date.now()-last<25000)return;last=Date.now();gpsWrite(p).catch(e=>{stopGps();render();notice(e.message);});},()=>{stopGps();render();notice('ไม่สามารถอ่าน GPS ได้ ตรวจสิทธิ์ตำแหน่ง');},{enableHighAccuracy:true,maximumAge:15000,timeout:15000});
+ let last=0;gpsWatch=navigator.geolocation.watchPosition(p=>{if(gpsWatch===null||document.hidden||Date.now()-last<25000)return;last=Date.now();gpsWrite(p).catch(e=>{stopGps();render();notice(e.message);});},e=>{stopGps();render();notice(locationIssue(e));},{enableHighAccuracy:true,maximumAge:15000,timeout:15000});
  render();notice('เปิด GPS เฉพาะขณะใช้งานหน้าแอป');
 }
-async function leave(){try{await api('logout');}catch{} account('',false); data={};selected='';formMode='';stopGps();screen='home';history.replaceState(null,'',location.pathname+location.search);render();}
+async function leave(){stopGps();stopCamera();try{await api('logout');}catch{} account('',false); data={};selected='';formMode='';stopGps();screen='home';history.replaceState(null,'',location.pathname+location.search);render();}
 function exportJobs(){
  const rows=[['Shipment','Invoice','Customer','Driver','Delivery Date','Status','Return','Note'],...dashJobs().map(j=>[j.shipment,j.invoice,j.customer,user(j.driverId).name||'',j.date,D.labels[j.status]||j.status,D.returns[j.returnStatus]||'',j.note||''])];
  DeliveryXlsx.download(rows,'Delivery_Tracking_'+today()+'.xlsx');
@@ -296,7 +350,9 @@ document.addEventListener('click',async ev=>{
   else if(act==='demo-login'){const f=$('#login');f.elements.phone.value=roleWanted==='admin'?'0800000100':'0800000101';f.elements.pin.value='1234';f.requestSubmit();}
   else if(act==='nav'){page=arg;render();}
   else if(act==='date-mode'){dash.mode=arg;if(dash.end<dash.date)dash.end=dash.date;render();}
-  else if(act==='scan-open')startScan();
+  else if(act==='permissions')devicePanel();
+  else if(act==='allow-camera'||act==='allow-gps')await requestAccess(act.slice(6),b);
+  else if(act==='scan-open'){startScan();await startCamera();}
   else if(act==='camera')await startCamera();
   else if(act==='qr-demo')$('#scan-form textarea').value=SAMPLE;
   else if(act==='refresh'){await refresh();notice('อัปเดตแล้ว');}
@@ -326,7 +382,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{
  const el=ev.target;
- if(el.id==='qr-file')imageScan(el.files[0]);
+ if(['qr-file','qr-photo'].includes(el.id)){imageScan(el.files[0]);el.value='';}
  else if(el.id==='dash-driver'){dash.driver=el.value;render();}
  else if(el.id==='dash-date'&&el.value){dash.date=dash.mode==='month'?el.value+'-01':el.value;if(dash.end<dash.date)dash.end=dash.date;render();}
  else if(el.id==='dash-end'&&el.value){dash.end=el.value<dash.date?dash.date:el.value;render();}
@@ -343,7 +399,7 @@ document.addEventListener('submit',async ev=>{
  try{
   if(f.id==='login'){
    const r=await api('login',{phone:b.phone,pin:b.pin,role:roleWanted});account(r.token,!!b.remember);
-   await refresh(false);screen=r.role==='admin'?'admin':'driver';selected='';formMode='';page='Dashboard';render();
+   await refresh(false);screen=r.role==='admin'?'admin':'driver';selected='';formMode='';page='Dashboard';render();if(screen==='driver')devicePanel();
   }else if(f.id==='track-form'){
    submittedInvoice=b.invoice.trim();trackResult=null;
    try{trackResult=await api('track',{invoice:submittedInvoice,token:scanToken});}finally{render();}
@@ -366,7 +422,7 @@ document.addEventListener('submit',async ev=>{
  }finally{processing=false;if(submit)submit.disabled=false;}
 });
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installOffer=e;});
-window.addEventListener('visibilitychange',()=>{if(document.hidden&&gpsWatch!==null){stopGps();}else if(!document.hidden&&screen==='driver'&&!dlg.open&&!processing&&!selected)refresh().catch(()=>{});});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(videoStream)stopCamera();if(gpsWatch!==null){stopGps();if(screen==='driver')render();}}else if(!document.hidden&&screen==='driver'&&!dlg.open&&!processing&&!selected)refresh().catch(()=>{});});
 window.addEventListener('pagehide',()=>{stopGps();stopCamera();});
 (async()=>{
  const h=new URLSearchParams(location.hash.slice(1));scanToken=h.get('track')||'';
