@@ -35,7 +35,7 @@ var DeliveryDomain = (() => {
       case 'track': {
         const token=clean(body.token,96), inv=clean(body.invoice,30);
         const j=token?liveJobs().find(x=>x.trackingToken===token&&(inv===''||x.invoice===inv)):
-         ctx.demo&&inv?liveJobs().find(x=>x.invoice===inv):null;
+         null;
         if(!j)fail('ไม่พบรายการ กรุณาเปิดจากลิงก์ติดตามที่ได้รับ');return output(watchInfo(j));
       }
       case 'read': {
@@ -95,7 +95,7 @@ var DeliveryDomain = (() => {
         if(db.Users.some(u=>u.role===r&&u.phone===clean(body.phone)&&u.id!==old?.id&&isActive(u)))fail('เบอร์โทรนี้ถูกใช้แล้ว');
         const id=old?.id||ctx.id(), pass=typeof body.pin==='string'?body.pin:'';
         if(!old&&!pass)fail('กรุณาระบุรหัสผ่าน');
-        if(pass&&!(r==='driver'?/^\d{4}$/.test(pass):(ctx.demo?pass.length>=4:pass.length>=12&&pass.length<=128)))fail(r==='driver'?'PIN ต้องมี 4 หลัก':'รหัสผู้ดูแลต้องยาวอย่างน้อย 12 ตัวอักษร');
+        if(pass&&!(r==='driver'?/^\d{4}$/.test(pass):(pass.length>=12&&pass.length<=128)))fail(r==='driver'?'PIN ต้องมี 4 หลัก':'รหัสผู้ดูแลต้องยาวอย่างน้อย 12 ตัวอักษร');
         const record={...old,id,role:r,name:clean(body.name),phone:clean(body.phone),supplier:clean(body.supplier),plate:clean(body.plate),vehicleType:clean(body.vehicleType),active:'yes',pinMac:pass?ctx.mac(id,pass):old.pinMac};
         return output(safeUser(put('Users',record)));
       }

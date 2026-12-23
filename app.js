@@ -6,21 +6,10 @@ const countryDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'
 function today(){const p=Object.fromEntries(countryDay.formatToParts().map(x=>[x.type,x.value]));return [p.year,p.month,p.day].join('-');}
 function thai(x){if(!x)return '–';if(/^\d{4}-\d{2}-\d{2}$/.test(x)){const [a,b,c]=x.split('-');return c+'/'+b+'/'+(+a+543);}
  const t=new Date(x);return Number.isNaN(t.getTime())?'–':t.toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'});}
-const C=window.DELIVERY_CONFIG, demo=!C.apiUrl;
-const scope='delivery-v11:'+new URL('./',location.href).pathname+':'+(demo?'demo':C.apiUrl)+':';
-const SAMPLE='$8000000001$TGTH$7100000001$TGTH$7100000002$STT$7100000003$STT$7100000004$STT$7100000005$STT$7100000006$';
+const C=window.DELIVERY_CONFIG||{};
+const scope='delivery-v11:'+new URL('./',location.href).pathname+':'+C.apiUrl+':';
 const store=(s,k,v)=>{try{if(v===undefined)return s.getItem(scope+k);if(v===null)s.removeItem(scope+k);else s.setItem(scope+k,v);}catch{ return null;}};
-const rand=()=>globalThis.crypto?.randomUUID?.().replace(/-/g,'')||Date.now().toString(36)+Math.random().toString(36).slice(2);
-function fixture(){
- const d=D.empty(),day=today(),now=new Date().toISOString();
- d.Users.push({id:'ADMIN',name:'Demo Admin',phone:'0800000100',role:'admin',active:'yes',pinMac:'1234'},{id:'DRIVER-A',name:'พนักงานขับรถ A',phone:'0800000101',role:'driver',supplier:'Demo Supplier',plate:'DEMO-01',vehicleType:'6 ล้อ',active:'yes',pinMac:'1234'},{id:'DRIVER-B',name:'พนักงานขับรถ B',phone:'0800000102',role:'driver',supplier:'Demo Supplier',plate:'DEMO-02',vehicleType:'10 ล้อ',active:'yes',pinMac:'1234'});
- d.Customers.push({id:'STT',name:'STT (ตัวอย่าง)',code:'100001',documents:'ขาว,เหลือง,สำเนาชมพู',route:'BKK',active:'yes'},{id:'TGTH',name:'TGTH (ตัวอย่าง)',code:'100002',documents:'ขาว,สำเนาชมพู',route:'BKK',active:'yes'});
- d.Shipments.push({id:'8000000002',customer:'STT',date:day});
- d.Jobs.push({id:'DEMO-J1',shipment:'8000000002',customer:'STT',invoice:'7100000091',date:day,driverId:'DRIVER-A',status:'IN_TRANSIT',createdAt:now,startedAt:now,trackingToken:'sampletrack1'},{id:'DEMO-J2',shipment:'8000000002',customer:'STT',invoice:'7100000092',date:day,driverId:'DRIVER-B',status:'DONE',returnStatus:'FULL',createdAt:now,startedAt:now,endedAt:now,closedAt:now,trackingToken:'sampletrack2'});
- return d;
-}
-let ds;if(demo){try{ds=JSON.parse(store(localStorage,'data'));}catch{} if(!ds)ds=fixture();}
-let token=store(sessionStorage,'token')||(demo?store(localStorage,'token'):'')||'';
+let token=store(sessionStorage,'token')||'';
 let data={}, page='Dashboard', formMode='', selected='', roleWanted='driver', screen='home';
 let dash={driver:'',mode:'day',date:today(),end:today()}, filters={}, trackResult=null,submittedInvoice='',scanToken='';
 let videoStream=null,gpsWatch=null,busy=false, toastTimer, refreshTimer, installOffer=null;
@@ -28,14 +17,7 @@ const routeLabels={'Dashboard':'Dashboard','Jobs':'Jobs','Drivers':'Drivers','Cu
 const navIcons={'Dashboard':'▤','Jobs':'☷','Drivers':'▱','Customers':'◫','Admins':'♙','Shipments':'▦','Tracking':'↗','GPS Tracking':'⌖'};
 function notice(txt){const t=$('#toast');t.textContent=txt;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3800);}
 function api(cmd,b={}){
- if(demo)return Promise.resolve().then(()=>{
-   if(cmd==='login'){const u=ds.Users.find(v=>v.phone===b.phone&&v.pinMac===b.pin&&v.role===b.role&&v.active==='yes');if(!u)throw Error('เบอร์โทรหรือ PIN ไม่ถูกต้อง');return {token:u.id,role:u.role};}
-   if(cmd==='logout')return null;
-   const u=ds.Users.find(v=>v.id===token&&v.active==='yes');
-   const ret=D.execute(ds,u,cmd,b,{id:rand,now:new Date().toISOString(),today:today(),mac:(_,p)=>p,demo:true});
-   if(Object.keys(ret.changed).length)store(localStorage,'data',JSON.stringify(ds));
-   return ret.data;
- });
+ if(!C.apiUrl)return Promise.reject(Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อระบบ กรุณาติดต่อผู้ดูแลระบบ'));
  const url=new URL(C.apiUrl);
  if(url.protocol!=='https:'||url.hostname!=='script.google.com'||!url.pathname.endsWith('/exec'))return Promise.reject(Error('กรุณาตรวจ URL Apps Script /exec ใน config.js'));
  if(location.protocol==='file:')return Promise.reject(Error('โหมดเชื่อมชีตต้องเปิดจาก URL ของเว็บ ไม่ใช่ไฟล์ในเครื่อง'));
@@ -58,7 +40,7 @@ const blank=s=>'<div class="empty">'+E(s)+'</div>';
 function groupDrivers(){return (data.users||[]).filter(u=>(!u.role||u.role==='driver')&&u.active!=='no');}
 const cust=(id)=> (data.customers||[]).find(c=>c.id===id)||{name:id};
 const user=(id)=> (data.users||[]).find(c=>c.id===id)||{};
-function account(v,persist){token=v;const keep=demo&&persist;store(sessionStorage,'token',keep?null:v);store(localStorage,'token',keep?v:null);}
+function account(v){token=v;store(sessionStorage,'token',v||null);}
 function stopGps(){if(gpsWatch!==null)navigator.geolocation?.clearWatch(gpsWatch);gpsWatch=null;}
 function brand(h='NPT Delivery Tracking',sub=''){return '<div class="row"><img class="logo" alt="NPT" src="./npt-v116-192.png"><div><h2>'+E(h)+'</h2>'+(sub?'<small>'+E(sub)+'</small>':'')+'</div></div>';}
 let installedHere=false;
@@ -67,27 +49,25 @@ function installPanel(){
  return '<section class="banner stack" id="install-panel"><div><b style="font-size:16px">ติดตั้งแอป NPT Delivery Tracking</b><br>กดปุ่มด้านล่างเพื่อติดตั้ง หากไม่มีหน้าต่างขึ้น ให้เปิดเมนูเบราว์เซอร์แล้วเลือก “เพิ่มไปยังหน้าจอหลัก”</div>'+B('ติดตั้งแอป','install','primary wide')+'</section>';
 }
 function showHome(){
- root.innerHTML='<main class="home"><div class="stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-v116-512.png"><h1>NPT Delivery Tracking</h1><p class="muted">ระบบทดสอบ • ใช้ข้อมูลจำลองเท่านั้น</p></div>'+
+ root.innerHTML='<main class="home"><div class="stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-v116-512.png"><h1>NPT Delivery Tracking</h1></div>'+
  '<button class="launch" data-act="login-page" data-arg="driver"><i><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M2 17V5h12v12H8m-4 0H2m12-9h4l4 5v4h-2m-4 0h-2m1-4h7"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></i><b>พนักงานขับรถ</b></button><button class="launch" data-act="login-page" data-arg="admin"><i><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg></i><b>ผู้ดูแลระบบ</b></button>'+
  installPanel()+
- (demo?'<small>โหมดสาธิต • ใช้ข้อมูลจำลองเท่านั้น</small>':'')+'</div></main>';
+ '</div></main>';
 }
 function showLogin(){
  const a=roleWanted==='admin';
  root.innerHTML='<main class="home"><div class="stack">'+B('← กลับ','home')+'<section class="card stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-v116-512.png"><h2>'+E(a?'Admin Sign In':'เข้าสู่ระบบสำหรับพนักงานขับรถ')+'</h2><small>'+E(a?'ลงชื่อเข้าใช้บัญชีผู้ดูแล':'กรอกเบอร์โทรและ PIN 4 หลัก')+'</small></div>'+
  '<form id="login" class="stack">'+textField(a?'Phone Number *':'เบอร์โทรศัพท์ *','phone','','required inputmode="tel" autocomplete="username"')+
  '<label>'+E(a?'รหัสผ่าน *':'PIN (4 หลัก) *')+'<input type="password" name="pin" required '+(a?'':'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" ')+'autocomplete="current-password"></label>'+
- (demo?'<label class="check"><input name="remember" type="checkbox"> จดจำการเข้าใช้งานในโหมดสาธิต</label>':'<small>เซสชันจริงใช้เฉพาะแท็บนี้</small>')+'<button class="btn primary wide">'+(a?'Sign In':'เข้าสู่ระบบ')+'</button></form>'+
- (demo?'<div class="banner">บัญชีสาธิต: '+(a?'0800000100':'0800000101 หรือ 0800000102')+' • PIN 1234<br>'+B('กรอกบัญชีสาธิต','demo-login','subtle')+'</div>':'')+
+ '<small>การเข้าสู่ระบบมีผลเฉพาะแท็บนี้</small><button class="btn primary wide">'+(a?'Sign In':'เข้าสู่ระบบ')+'</button></form>'+
  '<output class="result error" id="login-error" aria-live="polite"></output></section></div></main>';
 }
 function showCustomer(){
  const t=trackResult;
  const state=['PENDING','IN_TRANSIT',t?.status==='FAILED'?'FAILED':'DONE'];
  const times=t?[t.createdAt,t.startedAt,t.endedAt]:[];
- root.innerHTML='<header class="top"><div class="row space"><div class="driver-title"><img class="logo" alt="NPT" src="./npt-v116-192.png"><h2>ติดตามการจัดส่ง</h2></div>'+B('หน้าหลัก','home')+'</div></header><main class="customer stack"><form class="card stack" id="track-form">'+textField('เลข Invoice'+((scanToken&&!demo)?'':' *'),'invoice',submittedInvoice,'inputmode="numeric" '+((scanToken&&!demo)?'':'required'))+
+ root.innerHTML='<header class="top"><div class="row space"><div class="driver-title"><img class="logo" alt="NPT" src="./npt-v116-192.png"><h2>ติดตามการจัดส่ง</h2></div>'+B('หน้าหลัก','home')+'</div></header><main class="customer stack"><form class="card stack" id="track-form">'+textField('เลข Invoice'+(scanToken?'':' *'),'invoice',submittedInvoice,'inputmode="numeric" '+(scanToken?'':'required'))+
  '<button class="btn primary wide">⌕ ติดตาม</button></form>'+
- (demo?'<div class="banner">ลอง Invoice 7100000092 เพื่อดูงานที่ส่งแล้ว</div>':'')+
  (t?'<section class="card stack"><div class="row space"><div><small>Invoice No.</small><h2>'+E(t.invoice)+'</h2></div>'+tag(t.status)+'</div><div class="row space"><p>ลูกค้า: '+E(t.customer)+'</p><p>วันที่ส่ง: '+thai(t.date)+'</p></div><details open><summary>สถานะการจัดส่ง</summary><ol class="timeline">'+state.map((s,i)=>'<li class="'+(times[i]?'on':'')+(times[i]&&s==='FAILED'?' fail':'')+'"><b>'+E(D.labels[s])+'</b><br><small>'+E(times[i]?thai(times[i]):'–')+'</small></li>').join('')+'</ol></details></section>':'')+'</main>';
 }
 function driverShell(html){
@@ -146,7 +126,7 @@ function viewDash(){
  '<div class="cols"><section class="card stack"><h3>สถานะการจัดส่ง</h3>'+k.slice(1).map(([n,v])=>'<div class="row space"><span>'+E(n)+'</span><b>'+v+' เที่ยว</b></div>').join('')+'</section>'+
  '<section class="card stack"><h3>สถานะเอกสารคืน</h3>'+Object.entries(D.returns).map(([k,v])=>'<div class="row space"><span>'+E(v)+'</span><b>'+rows.filter(j=>j.returnStatus===k).length+' Invoice</b></div>').join('')+'</section></div>'+
  '<section class="card stack"><h3>Driver Performance</h3>'+grid(['พนักงานขับรถ','ทั้งหมด','สำเร็จ','ไม่สำเร็จ'],groupDrivers().filter(u=>rows.some(j=>j.driverId===u.id)).map(u=>[E(u.name),rows.filter(j=>j.driverId===u.id).length,rows.filter(j=>j.driverId===u.id&&j.status==='DONE').length,rows.filter(j=>j.driverId===u.id&&j.status==='FAILED').length]))+'</section>'+
- '<section class="card row space"><h3>▤ สถานะ Google Sheets</h3>'+tag(demo?'':'DONE',demo?'โหมดสาธิต (ไม่เชื่อมชีต)':'อ่านข้อมูลผ่าน Apps Script แล้ว')+'</section>';
+ '<section class="card row space"><h3>▤ สถานะ Google Sheets</h3>'+tag('DONE','อ่านข้อมูลผ่าน Apps Script แล้ว')+'</section>';
 }
 function results(){
  const q=filters[page]||'', jobs=(data.jobs||[]);
@@ -185,7 +165,7 @@ function adminContent(){
  (page==='Jobs'?'<select id="job-status" aria-label="สถานะงาน">'+opt('','All statuses',filters.jobStatus)+Object.entries(D.labels).map(([k,v])=>opt(k,v,filters.jobStatus)).join('')+'</select><select id="job-return" aria-label="เอกสารคืน">'+opt('','All returns',filters.jobReturn)+Object.entries(D.returns).map(([k,v])=>opt(k,v,filters.jobReturn)).join('')+'</select>':'')+'</div><div id="results">'+results()+'</div></section>';
 }
 function showAdmin(){
- root.innerHTML='<div class="shell"><aside>'+brand('Delivery Admin',demo?'ข้อมูลสาธิต':'')+'<nav>'+Object.entries(routeLabels).map(([k,v])=>'<button class="nav '+(page===k?'on':'')+'" data-act="nav" data-arg="'+E(k)+'">'+navIcons[k]+'  '+E(v)+'</button>').join('')+'</nav><small>'+E(data.me?.name||'')+'</small>'+B('Sign out','logout')+'</aside><main class="admin stack">'+adminContent()+'</main></div>';
+ root.innerHTML='<div class="shell"><aside>'+brand('Delivery Admin')+'<nav>'+Object.entries(routeLabels).map(([k,v])=>'<button class="nav '+(page===k?'on':'')+'" data-act="nav" data-arg="'+E(k)+'">'+navIcons[k]+'  '+E(v)+'</button>').join('')+'</nav><small>'+E(data.me?.name||'')+'</small>'+B('Sign out','logout')+'</aside><main class="admin stack">'+adminContent()+'</main></div>';
 }
 function render(){({home:showHome,login:showLogin,customer:showCustomer,driver:showDriver,admin:showAdmin}[screen]||showHome)();}
 async function refresh(redraw=true){data=await api('read');if(redraw)render();}
@@ -197,7 +177,7 @@ function editUser(id){
  textField(isA?'Admin Name *':'Driver Name *','name',u.name||'','required')+
  (!isA?'<div class="form-grid">'+textField('Supplier','supplier',u.supplier||'')+textField('Vehicle Plate','plate',u.plate||'')+textField('Vehicle Type','vehicleType',u.vehicleType||'4 ล้อ')+'</div>':'')+
  textField('Phone Number *','phone',u.phone||'','required inputmode="tel" pattern="[0-9]{8,15}"')+
- '<label>'+E(id?'รหัสใหม่ (เว้นว่างถ้าไม่เปลี่ยน)':'PIN / Password *')+'<input name="pin" type="password" '+(id?'':'required')+' '+(isA?'minlength="'+(demo?4:12)+'" maxlength="128"':'pattern="[0-9]{4}" maxlength="4" inputmode="numeric"')+' autocomplete="new-password"></label><button class="btn primary">บันทึก</button><output class="result error"></output></form>');
+ '<label>'+E(id?'รหัสใหม่ (เว้นว่างถ้าไม่เปลี่ยน)':'PIN / Password *')+'<input name="pin" type="password" '+(id?'':'required')+' '+(isA?'minlength="12" maxlength="128"':'pattern="[0-9]{4}" maxlength="4" inputmode="numeric"')+' autocomplete="new-password"></label><button class="btn primary">บันทึก</button><output class="result error"></output></form>');
 }
 function editCustomer(id){
  const c=cust(id);
@@ -234,9 +214,9 @@ async function getLens(){
 function devicePanel(){
  if(screen!=='driver')return;
  openDialog('สิทธิ์ของคนขับ',`<div class="access stack">
- <section><h3>กล้อง</h3><p>ใช้สแกน QR รับงาน เมื่อทดสอบแล้วกล้องจะปิดทันที</p>
+ <section><h3>กล้อง</h3><p>ใช้สแกน QR รับงาน กล้องจะปิดทันทีหลังตรวจสิทธิ์</p>
  ${B('ขอสิทธิ์กล้อง','allow-camera','primary wide')}<output id="access-camera" aria-live="polite"></output></section>
- <section><h3>ตำแหน่ง GPS</h3><p>ทดสอบการอ่านตำแหน่งบนเครื่องเท่านั้น เมื่อต้องการส่งพิกัด ให้กดบันทึกหรือแชร์ในงานที่กำลังส่ง</p>
+ <section><h3>ตำแหน่ง GPS</h3><p>ตรวจสิทธิ์บนเครื่องโดยยังไม่ส่งพิกัด เมื่อต้องการส่งพิกัด ให้กดบันทึกหรือแชร์ในงานที่กำลังส่ง</p>
  ${B('ขอสิทธิ์ GPS','allow-gps','primary wide')}<output id="access-gps" aria-live="polite"></output></section>
  <small>หากเปิดจากแอปแชตแล้วไม่มีคำขอ ให้เปิดลิงก์นี้ใน Chrome</small>
  ${B('ไปหน้างาน','dialog-close','wide')}</div>`);
@@ -256,7 +236,7 @@ async function requestAccess(kind,button){
  try{
   if(kind==='camera'){
    const stream=await getLens();stream.getTracks().forEach(t=>t.stop());
-   out.textContent='เปิดกล้องได้ • ปิดกล้องทดสอบแล้ว';
+   out.textContent='กล้องพร้อมใช้งาน • ปิดกล้องแล้ว';
   }else{
    if(!navigator.geolocation){out.textContent='ไม่พบ GPS • '+permissionHelp;return;}
    await new Promise((ok,fail)=>navigator.geolocation.getCurrentPosition(()=>ok(),fail,{timeout:15000,maximumAge:0,enableHighAccuracy:true}));
@@ -276,7 +256,7 @@ function startScan(){
  openDialog('สแกน QR งาน','<div class="scan-view"><video id="camera" autoplay playsinline muted hidden></video><canvas id="canvas"></canvas><span id="camera-hint">กดเปิดกล้อง หรือเลือกรูป QR</span></div>'+
  '<div class="row">'+B('เปิดกล้อง','camera','subtle')+'<label class="btn">ถ่ายรูป QR<input id="qr-photo" type="file" accept="image/*" capture="environment" hidden></label><label class="btn">อัปโหลดรูป QR<input id="qr-file" type="file" accept="image/*" hidden></label></div>'+
  '<form id="scan-form" class="stack">'+txt('ข้อความ QR / เครื่องสแกน','raw','','required maxlength="8192"')+
- (demo?B('ใส่ QR ตัวอย่าง 6 Invoice','qr-demo','subtle'):'')+'<button class="btn primary wide">รับงานจาก QR</button><output id="scan-status" class="result" aria-live="polite"></output></form>');
+ '<button class="btn primary wide">รับงานจาก QR</button><output id="scan-status" class="result" aria-live="polite"></output></form>');
 }
 function decodeFrame(source){
  const cv=$('#canvas'), w=source.videoWidth||source.naturalWidth||source.width,h=source.videoHeight||source.naturalHeight||source.height;
@@ -338,7 +318,7 @@ function gpsLive(){
  let last=0;gpsWatch=navigator.geolocation.watchPosition(p=>{if(gpsWatch===null||document.hidden||Date.now()-last<25000)return;last=Date.now();gpsWrite(p).catch(e=>{stopGps();render();notice(e.message);});},e=>{stopGps();render();notice(locationIssue(e));},{enableHighAccuracy:true,maximumAge:15000,timeout:15000});
  render();notice('เปิด GPS เฉพาะขณะใช้งานหน้าแอป');
 }
-async function leave(){stopGps();stopCamera();try{await api('logout');}catch{} account('',false); data={};selected='';formMode='';stopGps();screen='home';history.replaceState(null,'',location.pathname+location.search);render();}
+async function leave(){stopGps();stopCamera();try{await api('logout');}catch{} account(''); data={};selected='';formMode='';stopGps();screen='home';history.replaceState(null,'',location.pathname+location.search);render();}
 function exportJobs(){
  const rows=[['Shipment','Invoice','Customer','Driver','Delivery Date','Status','Return','Note'],...dashJobs().map(j=>[j.shipment,j.invoice,j.customer,user(j.driverId).name||'',j.date,D.labels[j.status]||j.status,D.returns[j.returnStatus]||'',j.note||''])];
  DeliveryXlsx.download(rows,'Delivery_Tracking_'+today()+'.xlsx');
@@ -351,14 +331,12 @@ document.addEventListener('click',async ev=>{
   if(act==='home'){screen='home';history.replaceState(null,'',location.pathname+location.search);render();}
   else if(act==='login-page'){roleWanted=arg;screen='login';render();}
   else if(act==='logout'){await leave();}
-  else if(act==='demo-login'){const f=$('#login');f.elements.phone.value=roleWanted==='admin'?'0800000100':'0800000101';f.elements.pin.value='1234';f.requestSubmit();}
   else if(act==='nav'){page=arg;render();}
   else if(act==='date-mode'){dash.mode=arg;if(dash.end<dash.date)dash.end=dash.date;render();}
   else if(act==='permissions')devicePanel();
   else if(act==='allow-camera'||act==='allow-gps')await requestAccess(act.slice(6),b);
   else if(act==='scan-open'){startScan();await startCamera();}
   else if(act==='camera')await startCamera();
-  else if(act==='qr-demo')$('#scan-form textarea').value=SAMPLE;
   else if(act==='refresh'){await refresh();notice('อัปเดตแล้ว');}
   else if(act==='job'){selected=arg;formMode='';render();window.scrollTo(0,0);}
   else if(act==='driver-back'){selected='';formMode='';render();window.scrollTo(0,0);}
@@ -403,7 +381,7 @@ document.addEventListener('submit',async ev=>{
  if(processing)return;processing=true; const submit=f.querySelector('button:not([type=button])');if(submit)submit.disabled=true;
  try{
   if(f.id==='login'){
-   const r=await api('login',{phone:b.phone,pin:b.pin,role:roleWanted});account(r.token,!!b.remember);
+   const r=await api('login',{phone:b.phone,pin:b.pin,role:roleWanted});account(r.token);
    await refresh(false);screen=r.role==='admin'?'admin':'driver';selected='';formMode='';page='Dashboard';render();if(screen==='driver')devicePanel();
   }else if(f.id==='track-form'){
    submittedInvoice=b.invoice.trim();trackResult=null;
@@ -433,7 +411,7 @@ window.addEventListener('pagehide',()=>{stopGps();stopCamera();});
 (async()=>{
  const h=new URLSearchParams(location.hash.slice(1));scanToken=h.get('track')||'';
  if(scanToken){screen='customer';render();try{trackResult=await api('track',{token:scanToken});submittedInvoice=trackResult.invoice;render();}catch(e){notice(e.message);}return;}
- if(token){try{await refresh(false);screen=data.me.role==='admin'?'admin':'driver';}catch{account('',false);}}
+ if(token){try{await refresh(false);screen=data.me.role==='admin'?'admin':'driver';}catch{account('');}}
  render();
  refreshTimer=setInterval(()=>{if(token&&screen==='admin'&&page==='GPS Tracking'&&!document.hidden&&!dlg.open&&!processing)refresh(false).then(()=>{if(page==='GPS Tracking'&&$('#results'))$('#results').innerHTML=results();}).catch(()=>{});},30000);
  if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
