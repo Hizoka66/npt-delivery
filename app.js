@@ -19,7 +19,12 @@ function positionNow(){return new Promise(resolve=>{
  navigator.geolocation.getCurrentPosition(({coords:c})=>resolve({lat:c.latitude,lng:c.longitude,accuracy:c.accuracy}),()=>resolve(null),{enableHighAccuracy:true,timeout:10000,maximumAge:0});
 })}
 async function lookup(offset){
- const res=await api('history',{q:historyQ,offset});
+ const n=++seq,box=$('#historyRows');
+ box.textContent='กำลังค้นหางานและประวัติ…';
+ let res;
+ try{res=await api('history',{q:historyQ,offset});}catch(e){if(n===seq)box.textContent=e.message;return;}
+ if(n!==seq)return;
+ if(!res.count){box.textContent='ไม่พบรายการที่ตรงกับ “'+historyQ+'” ลองตรวจเลข Invoice หรือค้นด้วยเลข Shipment';return;}
  if(page!=='History'||screen!=='admin')return;
  $('#historyRows').innerHTML='<div class="row">'+E(res.count)+' รายการ '+(offset?B('ก่อนหน้า','historyPage','',offset-50):'')+(offset+50<res.count?B('ถัดไป','historyPage','',offset+50):'')+'</div>'+grid(['ตาราง','วันที่','Plant','Shipment','Invoice','ลูกค้า','Code','คนขับ','สถานะ','เอกสาร','ชุดเอกสาร','Checklist','หมายเหตุ','Lat','Lng','เวลาส่ง'],res.rows.map(row=>row.map(E)),false);
 }
@@ -30,6 +35,7 @@ const routeLabels={'History':'ประวัติ','Dashboard':'Dashboard','Jo
 const navIcons={'History':'◷','Dashboard':'▤','Jobs':'☷','Drivers':'▱','Customers':'◫','Admins':'♙','Shipments':'▦','Tracking':'↗','GPS Tracking':'⌖'};
 function notice(txt){const t=$('#toast');t.textContent=txt;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3800);}
 function api(cmd,b={}){
+ if(!['read','live','history','track'].includes(cmd))memo.clear();
  if(!C.apiUrl)return Promise.reject(Error('ยังไม่ได้ตั้งค่าการเชื่อมต่อระบบ กรุณาติดต่อผู้ดูแลระบบ'));
  const url=new URL(C.apiUrl);
  if(url.protocol!=='https:'||url.hostname!=='script.google.com'||!url.pathname.endsWith('/exec'))return Promise.reject(Error('กรุณาตรวจ URL Apps Script /exec ใน config.js'));
@@ -53,7 +59,7 @@ const blank=s=>'<div class="empty">'+E(s)+'</div>';
 function groupDrivers(){return (data.users||[]).filter(u=>(!u.role||u.role==='driver')&&u.active!=='no');}
 const cust=(id)=> (data.customers||[]).find(c=>c.id===id)||{name:id};
 const user=(id)=> (data.users||[]).find(c=>c.id===id)||{};
-function account(v,remember=false){seq++;token=v;persistent('remember',remember?v:null);store(sessionStorage,'token',v||null);}
+function account(v,remember=false){memo.clear();seq++;token=v;persistent('remember',remember?v:null);store(sessionStorage,'token',v||null);}
 function stopGps(){if(gpsWatch!==null)navigator.geolocation?.clearWatch(gpsWatch);gpsWatch=null;}
 function brand(h='NPT Delivery Tracking',sub=''){return '<div class="row"><img class="logo" alt="NPT" src="./npt-v116-192.png"><div><h2>'+E(h)+'</h2>'+(sub?'<small>'+E(sub)+'</small>':'')+'</div></div>';}
 let installedHere=false;
@@ -158,7 +164,7 @@ function results(){
   const admin=page==='Admins';const users=(data.users||[]).filter(u=>u.role===(admin?'admin':'driver')&&matches(q,u.name,u.phone,u.plate,u.supplier));
   return grid(admin?['Name','Phone','PIN','Actions']:['Name','Supplier','Vehicle','Type','Phone','PIN','Actions'],users.map(u=>[
    E((u.active==='no'?'[ปิด] ':'')+u.name+(u.id===data.me?.id?' (คุณ)':'')),...(admin?[]:[E(u.supplier),E(u.plate),E(u.vehicleType)]),E(u.phone),'••••',
-   actions(B('แก้ไข','edit-user','subtle',u.id),u.id===data.me?.id?'':B('ลบ','archive','danger','Users:'+u.id))]));
+   actions(B(u.active==='no'?'ตั้งรหัสและเปิดใช้':'แก้ไข','edit-user','subtle',u.id),u.id===data.me?.id||u.active==='no'?'':B('ปิดบัญชี','archive','danger','Users:'+u.id))]));
  }
  if(page==='Customers'){
   return grid(['Customer Name','Code','Returned Document','Plant เริ่มต้น','Route','Remark','Actions'],(data.customers||[]).filter(c=>c.active!=='no'&&matches(q,c.id,c.name,c.code)).map(c=>[E(c.name),E(c.code),E(c.documents),E(c.plant||'–'),E(c.route),E(c.remark),actions(B('แก้ไข','edit-customer','subtle',c.id),B('ลบ','archive','danger','Customers:'+c.id))]));
@@ -177,7 +183,7 @@ function results(){
  (drvs.length?drvs.map(u=>{const g=(data.gps||[]).find(g=>g.id===u.id);return '<div class="card stack"><div class="row space"><b>'+E(u.name)+'</b>'+tag(g?'DONE':'',g?'มี GPS':'รอ GPS')+'</div><small>'+E(u.plate)+' · '+E(g?.plant||'–')+' · '+E(jobs.filter(j=>j.driverId===u.id&&j.status==='IN_TRANSIT').map(j=>j.shipment).filter((x,i,a)=>a.indexOf(x)===i).join(', '))+'</small>'+(g?'<small>'+E(g.lat)+', '+E(g.lng)+' · '+thai(g.at)+'</small><a rel="noopener noreferrer" target="_blank" href="https://www.openstreetmap.org/?mlat='+encodeURIComponent(g.lat)+'&amp;mlon='+encodeURIComponent(g.lng)+'#map=15/'+encodeURIComponent(g.lat)+'/'+encodeURIComponent(g.lng)+'">เปิดตำแหน่งในแผนที่ ↗</a>':'')+'</div>';}).join(''):blank('ไม่พบ Driver ที่กำลังจัดส่ง'))+'</section></div>';
 }
 function adminContent(){
- if(page==='History')return '<section class="card stack"><h1>ค้นประวัติ</h1><small>Job และ Invoice เดิม รวมงานที่เก็บหลัง 90 วัน</small><form class="stack" id="historyForm">'+textField('Shipment / Invoice / ลูกค้า / วันที่ YYYY-MM-DD','q',historyQ,'required minlength="2"')+'<button class="btn primary">ค้นหา</button><output></output></form><div id="historyRows"></div></section>';
+ if(page==='History')return '<section class="card stack"><h1>ค้นประวัติ</h1><small>ค้นทั้งงานปัจจุบัน ประวัติเดิม และงานที่เก็บหลัง 90 วัน</small><form class="stack" id="historyForm">'+textField('Shipment / Invoice / ลูกค้า / วันที่ YYYY-MM-DD','q',historyQ,'required minlength="2"')+'<button class="btn primary">ค้นหา</button><output></output></form><div id="historyRows"></div></section>';
  if(page==='Dashboard')return viewDash();
  const add={Drivers:['+ New Driver','edit-user'],Admins:['+ New Admin','edit-user'],Customers:['+ New Customer','edit-customer'],Shipments:['+ New Shipment','edit-shipment']}[page];
  const desc={Jobs:'ค้นหาและติดตามงานราย Invoice',Tracking:'แชร์ลิงก์ติดตามการจัดส่งให้ลูกค้า','GPS Tracking':'ตำแหน่งล่าสุดของพนักงานขับรถที่กำลังจัดส่ง'}[page]||'จัดการรายการและค้นหาข้อมูล';
@@ -186,15 +192,27 @@ function adminContent(){
  (page==='Jobs'?filterPlant()+'<select id="job-status" aria-label="สถานะงาน">'+opt('','All statuses',filters.jobStatus)+Object.entries(D.labels).map(([k,v])=>opt(k,v,filters.jobStatus)).join('')+'</select><select id="job-return" aria-label="เอกสารคืน">'+opt('','All returns',filters.jobReturn)+Object.entries(D.returns).map(([k,v])=>opt(k,v,filters.jobReturn)).join('')+'</select>':'')+'</div><div id="results">'+results()+'</div></section>';
 }
 function showAdmin(){
- root.innerHTML='<div class="shell"><aside>'+brand('Delivery Admin')+'<nav>'+Object.entries(routeLabels).map(([k,v])=>'<button class="nav '+(page===k?'on':'')+'" data-act="nav" data-arg="'+E(k)+'">'+navIcons[k]+'  '+E(v)+'</button>').join('')+'</nav><small>'+E(data.me?.name||'')+'</small>'+B('Sign out','logout')+'</aside><main class="admin stack">'+adminContent()+'</main></div>';
+ root.innerHTML='<div class="shell"><aside>'+brand('Delivery Admin')+'<nav>'+Object.entries(routeLabels).map(([k,v])=>'<button class="nav '+(page===k?'on':'')+'" data-act="nav" data-arg="'+E(k)+'">'+navIcons[k]+'  '+E(v)+'</button>').join('')+'</nav><small>'+E(data.me?.name||'')+'</small>'+B('Sign out','logout')+'</aside><main class="admin stack">'+(page==='History'?'':'<div class="row space"><small>แสดงข้อมูลล่าสุดที่โหลดใน 15 วินาทีเมื่อกลับมาเมนูเดิม</small>'+B('โหลดข้อมูลใหม่','refresh','subtle')+'</div>')+adminContent()+'</main></div>';
 }
 function render(){({home:showHome,login:showLogin,customer:showCustomer,driver:showDriver,admin:showAdmin}[screen]||showHome)();}
-async function refresh(redraw=true){
+const memo=new Map();
+async function refresh(redraw=true,reuse=false){
  const n=++seq, month=dash.date.slice(0,7);
- const result=await api('read',{mode:page,start:dash.mode==='month'?month+'-01':dash.date,end:dash.mode==='month'?month+'-31':dash.mode==='range'?dash.end:dash.date});
+ const key=JSON.stringify([page,dash.mode,dash.date,dash.end]),cached=memo.get(key);
+ if(reuse&&cached&&Date.now()-cached.at<15000){data=cached.data;render();return;}
+ const target=screen==='admin'&&redraw?$('main.admin'):null;
+ if(target)target.innerHTML='<section class="card" role="status">กำลังโหลด '+E(routeLabels[page])+'…</section>';
+ let result;
+ try{result=await api('read',{mode:page,start:dash.mode==='month'?month+'-01':dash.date,end:dash.mode==='month'?month+'-31':dash.mode==='range'?dash.end:dash.date});
+ }catch(e){if(target&&n===seq)target.innerHTML='<section class="card">'+E(e.message)+' '+B('ลองอีกครั้ง','refresh')+'</section>';throw e;}
  if(n!==seq)return;
  if(result.version!==121)throw Error('กรุณาอัปเดต Apps Script เป็น 1.2.1 ก่อนใช้งาน');
- data=result;if(redraw)render();
+ data=result;
+ if(result.me.role==='admin'&&['Drivers','Admins','Customers','Shipments','Jobs','Tracking','Dashboard'].includes(page)){
+   if(memo.size>=8)memo.delete(memo.keys().next().value);
+   memo.set(key,{at:Date.now(),data});
+ }
+ if(redraw)render();
 }
 function openDialog(title,body){dlg.innerHTML='<div class="stack"><div class="row space"><h2>'+E(title)+'</h2>'+B('ปิด','dialog-close')+'</div>'+body+'</div>';if(!dlg.open)dlg.showModal();}
 const customerOpts=v=>opt('','เลือกลูกค้า / ไม่ระบุ',v)+(data.customers||[]).filter(c=>c.active!=='no').map(c=>opt(c.id,c.name+' ('+c.code+')',v)).join('');
@@ -208,7 +226,7 @@ function editUser(id){
 }
 function editCustomer(id){
  const c=cust(id);
- openDialog(id?'Edit Customer':'New Customer','<form id="saveCustomer" class="stack">'+textField('ตัวย่อลูกค้า *','id',id,'required pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{0,23}" '+(id?'readonly':''))+textField('Customer Name *','name',id?c.name:'','required')+textField('Code *','code',c.code||'','required')+textField('Returned Document','documents',c.documents||'','placeholder="เช่น ขาว,เหลือง,สำเนาชมพู"')+plantField('Plant เริ่มต้น (ไม่จำกัดต้นทาง)','plant',c.plant,'ไม่ระบุ')+textField('Route','route',c.route||'')+txt('Remark','remark',c.remark||'')+'<button class="btn primary">บันทึก</button><output class="result error"></output></form>');
+ openDialog(id?'Edit Customer':'New Customer','<form id="saveCustomer" class="stack">'+textField('ตัวย่อลูกค้า *','id',id,'required pattern="[a-zA-Z0-9][a-zA-Z0-9_\\x2D]{0,23}" '+(id?'readonly':''))+textField('Customer Name *','name',id?c.name:'','required')+textField('Code *','code',c.code||'','required')+textField('Returned Document','documents',c.documents||'','placeholder="เช่น ขาว,เหลือง,สำเนาชมพู"')+plantField('Plant เริ่มต้น (ไม่จำกัดต้นทาง)','plant',c.plant,'ไม่ระบุ')+textField('Route','route',c.route||'')+txt('Remark','remark',c.remark||'')+'<button class="btn primary">บันทึก</button><output class="result error"></output></form>');
 }
 function editShipment(id){
  const s=(data.shipments||[]).find(x=>x.id===id)||{};
@@ -220,7 +238,7 @@ function showInvoices(id){
  openDialog('Invoices · '+id,'<section class="card"><div class="row space"><b>'+E(s.customer||'หลายลูกค้า / ไม่ระบุ')+'</b>'+tag(dstatus(jobs))+'</div><small>Delivery: '+thai(s.date)+'</small></section>'+
  '<form id="addInvoice" class="stack"><input type="hidden" name="shipment" value="'+E(id)+'"><h3>Add Invoice to Shipment</h3>'+textField('Invoice No. *','invoice','','required inputmode="numeric" pattern="[0-9]{1,30}"')+sl('Customer','customer',customerOpts(s.customer))+textField('วันที่ส่ง','date',s.date,'type="date" required')+
  '<button class="btn primary">+ เพิ่ม Invoice</button><output class="result error"></output></form>'+
- jobs.map(j=>'<div class="card row space"><div><b>'+E(j.invoice)+'</b><br>'+tag(j.status)+'</div>'+B('ลบ','archive','danger','Jobs:'+j.id)+'</div>').join(''));
+ jobs.map(j=>'<div class="card row space"><div><b>'+E(j.invoice)+'</b><br>'+tag(j.status)+'</div>'+(j.status==='IN_TRANSIT'?'<small>กำลังจัดส่ง</small>':B('เก็บ','archive','danger','Jobs:'+j.id))+'</div>').join(''));
 }
 const permissionHelp='เปิดลิงก์ใน Chrome แล้วแตะไอคอนข้างแถบที่อยู่ → สิทธิ์ • ตรวจสิทธิ์ของ Chrome ในการตั้งค่ามือถือด้วย';
 function cameraIssue(e){
@@ -364,12 +382,12 @@ document.addEventListener('click',async ev=>{
   if(act==='home'){screen='home';history.replaceState(null,'',location.pathname+location.search);render();}
   else if(act==='login-page'){roleWanted=arg;screen='login';render();}
   else if(act==='logout'){await leave();}
-  else if(act==='nav'){page=arg;pg=0;if(page==='History'){seq++;render()}else await refresh();}
-  else if(act==='pg'){pg=Number(arg);$('#results').innerHTML=results();}
+  else if(act==='nav'){page=arg;pg=0;if(page==='History'){seq++;render()}else await refresh(true,true);}
+  else if(act==='pg'){pg=Number(arg);if(page==='Dashboard')render();else $('#results').innerHTML=results();}
   else if(act==='historyPage')await lookup(Number(arg));
   else if(act==='details'){const j=data.jobs.find(x=>x.id===arg);openDialog('Invoice '+j.invoice, '<p>'+[j.plant,j.customerName,j.customerCode,j.driverName,j.plate,j.supplier,j.route,thai(j.endedAt),j.note,j.gpsReason,j.receiverId?user(j.receiverId).name:''].map(E).join(' · ')+'</p>'+E(j.documents||'')+(j.checklist?JSON.parse(j.checklist).map(x=>'<p>'+(x.checked?'✓ ':'○ ')+E(x.label)+'</p>').join(''):''));}
   else if(act==='unlock')confirmAction('ปลดล็อกงาน','เปิดให้คนขับเดิมส่งงานใหม่และบันทึกผลเก่าใน Events','unlock',arg);
-  else if(act==='date-mode'){dash.mode=arg;if(dash.end<dash.date)dash.end=dash.date;refresh().catch(e=>notice(e.message));}
+  else if(act==='date-mode'){pg=0;dash.mode=arg;if(dash.end<dash.date)dash.end=dash.date;refresh().catch(e=>notice(e.message));}
   else if(act==='permissions')devicePanel();
   else if(act==='allow-camera'||act==='allow-gps')await requestAccess(act.slice(6),b);
   else if(act==='scan-open'){startScan();await startCamera();}
@@ -383,8 +401,8 @@ document.addEventListener('click',async ev=>{
   else if(act==='edit-customer')editCustomer(arg);
   else if(act==='edit-shipment')editShipment(arg);
   else if(act==='invoices')showInvoices(arg);
+  else if(act==='archive'&&arg.startsWith('Users:'))confirmAction('ปิดบัญชี','บัญชีนี้จะเข้าสู่ระบบไม่ได้จนกว่าจะเปิดใช้อีกครั้ง','archive',arg);
   else if(act==='archive')confirmAction('เก็บรายการถาวร','รายการจะไม่แสดงในหน้าปัจจุบัน กดยืนยันเพื่อดำเนินการ','archive',arg);
-  else if(act==='close-job')confirmAction('Close Job','ผู้ดูแลจะปิดงานนี้และคนขับจะไม่สามารถเปลี่ยนผลได้','closeJob',arg);
   else if(act==='copy-link'){
    const j=(data.jobs||[]).find(j=>j.id===arg);if(!j)return;
    try{await navigator.clipboard.writeText(shortLink(j));notice('คัดลอกลิงก์ติดตามแล้ว');}
@@ -404,7 +422,7 @@ document.addEventListener('change',ev=>{
  const el=ev.target;
  if(el.name==='filterPlant'){originFilter=el.value;pg=0;render();}
  else if(['qr-file','qr-photo'].includes(el.id)){imageScan(el.files[0]);el.value='';}
- else if(el.id==='dash-driver'){dash.driver=el.value;render();}
+ else if(el.id==='dash-driver'){pg=0;dash.driver=el.value;render();}
  else if(el.id==='dash-date'&&el.value){dash.date=dash.mode==='month'?el.value+'-01':el.value;if(dash.end<dash.date)dash.end=dash.date;refresh().catch(e=>notice(e.message));}
  else if(el.id==='dash-end'&&el.value){dash.end=el.value<dash.date?dash.date:el.value;refresh().catch(e=>notice(e.message));}
  else if(el.id==='job-status'||el.id==='job-return'){pg=0;filters[el.id==='job-status'?'jobStatus':'jobReturn']=el.value;$('#results').innerHTML=results();}
@@ -414,36 +432,41 @@ document.addEventListener('change',ev=>{
  }
 });
 document.addEventListener('submit',async ev=>{
- const f=ev.target;if(!f.id)return;ev.preventDefault();const b=Object.fromEntries(new FormData(f));const out=f.querySelector('output');
- if(f.id==='scan-form'){await scanRaw(b.raw);return;}
- if(processing)return;processing=true; const submit=f.querySelector('button:not([type=button])');if(submit)submit.disabled=true;
+ const f=ev.target,formId=f.getAttribute('id');if(!formId)return;ev.preventDefault();const b=Object.fromEntries(new FormData(f));const out=f.querySelector('output');
+ if(formId==='scan-form'){await scanRaw(b.raw);return;}
+ if(processing)return;processing=true; const submit=f.querySelector('button:not([type=button])');const label=submit?.textContent;
+ if(submit){submit.disabled=true;submit.textContent='กำลังดำเนินการ…';}
+ if(out)out.textContent='';
+ let saved=false;
  try{
-  if(f.id==='historyForm'){historyQ=b.q;await lookup(0);}else if(f.id==='login'){
+  if(formId==='historyForm'){historyQ=b.q;await lookup(0);}else if(formId==='login'){
    const r=await api('login',{phone:b.phone,pin:b.pin,role:roleWanted});account(r.token,!!b.remember);page='Dashboard';
    await refresh(false);screen=r.role==='admin'?'admin':'driver';selected='';formMode='';page='Dashboard';render();if(screen==='driver')devicePanel();
-  }else if(f.id==='track-form'){
+  }else if(formId==='track-form'){
    submittedInvoice=b.invoice.trim();trackResult=null;
    try{trackResult=await api('track',{invoice:submittedInvoice,token:scanToken});}finally{render();}
-  }else if(f.id==='finish-ok'||f.id==='finish-failed'){
+  }else if(formId==='finish-ok'||formId==='finish-failed'){
    const currentId=selected;const position=b.gpsReason?null:await positionNow();
    if(!f.isConnected||currentId!==selected)return; if(!position&&!b.gpsReason){$('#gpsMissing').innerHTML=txt('อ่าน GPS ไม่ได้ ระบุเหตุผลเพื่อส่งโดยไม่มีพิกัด หรือกดยืนยันเพื่อลองใหม่','gpsReason');return;}
    const checked=new FormData(f).getAll('doc');
-   const v=await api('finish',{...b,checked,position,id:selected,outcome:f.id==='finish-ok'?'DONE':'FAILED'});
-   if(v.status==='DONE')selected='';formMode='';await refresh();if(!data.jobs.some(j=>j.status==='IN_TRANSIT'))stopGps();notice(v.status==='DONE'?'บันทึกการส่งงานแล้ว':'บันทึกเหตุผลที่ส่งไม่สำเร็จแล้ว');
-  }else if(f.id==='confirm-action'){
+   const v=await api('finish',{...b,checked,position,id:selected,outcome:formId==='finish-ok'?'DONE':'FAILED'});
+   saved=true;if(v.status==='DONE')selected='';formMode='';await refresh();if(!data.jobs.some(j=>j.status==='IN_TRANSIT'))stopGps();notice(v.status==='DONE'?'บันทึกการส่งงานแล้ว':'บันทึกเหตุผลที่ส่งไม่สำเร็จแล้ว');
+  }else if(formId==='confirm-action'){
    if(b.command==='archive'){const i=b.value.indexOf(':');await api('archive',{kind:b.value.slice(0,i),id:b.value.slice(i+1)});}
    else if(b.command==='unlock')await api('unlock',{id:b.value});
-   dlg.close();await refresh();notice('บันทึกแล้ว');
-  }else if(['saveUser','saveCustomer','saveShipment','addInvoice'].includes(f.id)){
-   await api(f.id,b);
-   if(f.id==='addInvoice'){await refresh();showInvoices(b.shipment);}
+   saved=true;dlg.close();await refresh();notice('บันทึกแล้ว');
+  }else if(['saveUser','saveCustomer','saveShipment','addInvoice'].includes(formId)){
+   await api(formId,b);saved=true;
+   if(formId==='saveUser'&&b.id===data.me?.id&&b.pin){dlg.close();await leave();notice('เปลี่ยนรหัสแล้ว กรุณาเข้าสู่ระบบใหม่');return;}
+   if(formId==='addInvoice'){await refresh();if(dlg.open&&f.isConnected)showInvoices(b.shipment);}
    else {dlg.close();await refresh();}
    notice('บันทึกแล้ว');
   }
  }catch(err){
-   const target=out||$('#login-error');
-   if(target&&target.isConnected)target.textContent=err.message;else notice(err.message);
- }finally{processing=false;if(submit)submit.disabled=false;}
+   if(saved){dlg.close();notice('บันทึกแล้ว แต่โหลดข้อมูลใหม่ไม่ได้ กรุณากดโหลดข้อมูลใหม่');return;}
+   const target=out||(formId==='login'?$('#login-error'):null);
+   if(target&&target.isConnected&&(!dlg.contains(f)||dlg.open))target.textContent=err.message;else notice(err.message);
+ }finally{processing=false;if(submit){submit.disabled=false;submit.textContent=label;}}
 });
 window.addEventListener('appinstalled',()=>{installedHere=true;installOffer=null;document.getElementById('install-panel')?.remove();});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installOffer=e;});
