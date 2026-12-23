@@ -61,9 +61,15 @@ const user=(id)=> (data.users||[]).find(c=>c.id===id)||{};
 function account(v,persist){token=v;const keep=demo&&persist;store(sessionStorage,'token',keep?null:v);store(localStorage,'token',keep?v:null);}
 function stopGps(){if(gpsWatch!==null)navigator.geolocation?.clearWatch(gpsWatch);gpsWatch=null;}
 function brand(h='NPT Delivery Tracking',sub=''){return '<div class="row"><img class="logo" alt="NPT" src="./npt-v116-192.png"><div><h2>'+E(h)+'</h2>'+(sub?'<small>'+E(sub)+'</small>':'')+'</div></div>';}
+let installedHere=false;
+function installPanel(){
+ if(installedHere||window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone)return '';
+ return '<section class="banner stack" id="install-panel"><div><b style="font-size:16px">ติดตั้งแอป NPT Delivery Tracking</b><br>กดปุ่มด้านล่างเพื่อติดตั้ง หากไม่มีหน้าต่างขึ้น ให้เปิดเมนูเบราว์เซอร์แล้วเลือก “เพิ่มไปยังหน้าจอหลัก”</div>'+B('ติดตั้งแอป','install','primary wide')+'</section>';
+}
 function showHome(){
  root.innerHTML='<main class="home"><div class="stack"><div class="home-title"><img class="logo" alt="NPT" src="./npt-v116-512.png"><h1>NPT Delivery Tracking</h1><p class="muted">ระบบทดสอบ • ใช้ข้อมูลจำลองเท่านั้น</p></div>'+
  '<button class="launch" data-act="login-page" data-arg="driver"><i><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M2 17V5h12v12H8m-4 0H2m12-9h4l4 5v4h-2m-4 0h-2m1-4h7"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></svg></i><b>พนักงานขับรถ</b></button><button class="launch" data-act="login-page" data-arg="admin"><i><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg></i><b>ผู้ดูแลระบบ</b></button>'+
+ installPanel()+
  (demo?'<small>โหมดสาธิต • ใช้ข้อมูลจำลองเท่านั้น</small>':'')+'</div></main>';
 }
 function showLogin(){
@@ -73,7 +79,7 @@ function showLogin(){
  '<label>'+E(a?'รหัสผ่าน *':'PIN (4 หลัก) *')+'<input type="password" name="pin" required '+(a?'':'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" ')+'autocomplete="current-password"></label>'+
  (demo?'<label class="check"><input name="remember" type="checkbox"> จดจำการเข้าใช้งานในโหมดสาธิต</label>':'<small>เซสชันจริงใช้เฉพาะแท็บนี้</small>')+'<button class="btn primary wide">'+(a?'Sign In':'เข้าสู่ระบบ')+'</button></form>'+
  (demo?'<div class="banner">บัญชีสาธิต: '+(a?'0800000100':'0800000101 หรือ 0800000102')+' • PIN 1234<br>'+B('กรอกบัญชีสาธิต','demo-login','subtle')+'</div>':'')+
- '<output class="result error" id="login-error" aria-live="polite"></output></section>'+(window.matchMedia?.('(display-mode: standalone)').matches?'':B('ติดตั้งแอป','install','subtle wide'))+'</div></main>';
+ '<output class="result error" id="login-error" aria-live="polite"></output></section></div></main>';
 }
 function showCustomer(){
  const t=trackResult;
@@ -372,7 +378,8 @@ document.addEventListener('click',async ev=>{
   else if(act==='export')exportJobs();
   else if(act==='gps-once')gpsOnce();
   else if(act==='gps-live')gpsLive();
-  else if(act==='install'){if(installOffer){await installOffer.prompt();installOffer=null;}else notice('เปิดเมนูเบราว์เซอร์ แล้วเลือกเพิ่มไปยังหน้าจอหลัก');}
+  else if(act==='install'){if(installOffer){const offer=installOffer;installOffer=null;try{await offer.prompt();return;}catch{}}
+   openDialog('วิธีติดตั้งแอป','<p><b>Android</b><br>เปิดใน Chrome กด ⋮ แล้วเลือก “เพิ่มไปยังหน้าจอหลัก” หรือ “ติดตั้งแอป”</p><p><b>iPhone / iPad</b><br>เปิดใน Safari กดปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”</p>');}
  }catch(e){notice(e.message);}
 });
 document.addEventListener('input',ev=>{
@@ -419,6 +426,7 @@ document.addEventListener('submit',async ev=>{
    if(target&&target.isConnected)target.textContent=err.message;else notice(err.message);
  }finally{processing=false;if(submit)submit.disabled=false;}
 });
+window.addEventListener('appinstalled',()=>{installedHere=true;installOffer=null;document.getElementById('install-panel')?.remove();});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installOffer=e;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(videoStream)stopCamera();if(gpsWatch!==null){stopGps();if(screen==='driver')render();}}else if(!document.hidden&&screen==='driver'&&!dlg.open&&!processing&&!selected)refresh().catch(()=>{});});
 window.addEventListener('pagehide',()=>{stopGps();stopCamera();});
