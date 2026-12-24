@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="th"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>ติดตามการจัดส่ง | NPT Delivery Tracking</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5fb;color:#112e52;font:16px/1.6 system-ui,sans-serif}
+header{background:#0f315d;color:white;border-bottom:4px solid #ee403c}
+header div,main{width:min(540px,92%);margin:auto}header div{display:flex;gap:14px;align-items:center;padding:20px 0;font-weight:650}
+img{border-radius:12px}main{padding:24px 0}h1{font-size:25px;margin:0 0 16px}section,form{background:white;border:1px solid #dae4ef;padding:22px;border-radius:18px;box-shadow:0 8px 30px #12345b09;overflow-wrap:anywhere}
+small,time,p{color:#526782}input,button{width:100%;border-radius:10px;font:inherit;padding:12px;margin-top:10px}input{border:1px solid #9cb0c9}button{cursor:pointer;border:none;background:#095cb6;color:white;font-weight:bold}button:disabled{opacity:.6}
+h2{margin:0;font-size:23px}ol{padding:0;list-style:none;margin:22px 0 0;border-top:1px solid #e3ebf5;padding-top:20px}
+li{position:relative;padding:0 0 20px 32px;color:#677b92}li:before{content:'';position:absolute;left:3px;top:6px;width:13px;height:13px;border-radius:50%;background:#cfdaea}
+li:not(:last-child):after{content:'';position:absolute;left:9px;top:22px;bottom:-3px;border-left:2px solid #dae4ed}
+.active{color:#087554}.active:before{background:#099873}.fail{color:#b92934}.fail:before{background:#ce2833}time{display:block;font-size:14px}#msg{margin:12px 0;color:#88401a}
+</style></head><body>
+<header><div><img src="./npt-v116-192.png" width="46" height="46" alt="NPT">NPT Delivery Tracking</div></header>
+<main><h1>ติดตามสถานะการจัดส่ง</h1>
+<form id="lookup"><label for="invoice">เลข Invoice</label>
+<input id="invoice" inputmode="numeric" autocomplete="off" maxlength="30" required placeholder="กรอกเลข Invoice บนใบส่งสินค้า">
+<button>ตรวจสอบสถานะ</button></form>
+<div id="msg" role="status"></div>
+<section id="result" hidden><small>Invoice No.</small><h2 id="number"></h2>
+<b id="state"></b><div id="date"></div><ol id="steps"></ol></section>
+<button id="reload" hidden>อัปเดตสถานะ</button></main>
+<script src="./config.js"></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const readKey=hash=>new URLSearchParams(hash.slice(1)).get('track')||'';
+const format=s=>{if(!s)return '–';const d=new Date(s.length===10?s+'T00:00:00+07:00':s);
+return isNaN(d)?'–':d.toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',...(s.length===10?{}:{timeStyle:'short'})})};
+let version=0, active=null;
+function reset(){
+ version++;active?.abort();el('result').hidden=true;el('reload').hidden=true;el('msg').textContent='';
+}
+async function loadStatus(key=''){
+ reset();
+ const id=version,invoice=key?'':el('invoice').value.trim();
+ if(!key&&!/^[0-9]{1,30}$/.test(invoice)){el('msg').textContent='กรุณากรอกเลข Invoice เป็นตัวเลขเท่านั้น';return}
+ el('msg').textContent='กำลังตรวจสอบสถานะ…';
+ const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),25000);
+ active=ctrl;
+ try{
+ const url=new URL(window.DELIVERY_CONFIG.apiUrl);
+ if(url.origin!=='https://script.google.com'||!url.pathname.endsWith('/exec'))throw Error();
+ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({command:'track',token:'',body:key?{token:key}:{invoice}}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:ctrl.signal});
+ if(!r.ok)throw Error();
+ const res=await r.json();if(id!==version)return;
+ if(!res.ok){el('msg').textContent='ไม่พบรายการที่ยืนยันได้ กรุณาตรวจเลข Invoice หรือติดต่อผู้จัดส่ง';el('lookup').hidden=false;return}
+ const t=res.data,labels={PENDING:'รอจัดส่ง',IN_TRANSIT:'กำลังจัดส่ง',DONE:'จัดส่งสำเร็จ',FAILED:'จัดส่งไม่สำเร็จ'};
+ if((!key&&t.invoice!==invoice)||!Object.hasOwn(labels,t.status)||!t.invoice)throw Error();
+ el('number').textContent=t.invoice;el('state').textContent=labels[t.status];el('state').className=t.status==='FAILED'?'fail':'active';
+ el('date').textContent='วันที่จัดส่ง '+format(t.date);
+ el('steps').replaceChildren();
+ const current=t.status==='PENDING'?0:t.status==='IN_TRANSIT'?1:2;
+ ['PENDING','IN_TRANSIT',t.status==='FAILED'?'FAILED':'DONE'].forEach((s,i)=>{
+ const li=document.createElement('li'),time=document.createElement('time');
+ li.className=s==='FAILED'?'fail':i<=current?'active':'';
+ li.textContent=labels[s];time.textContent=format([t.createdAt,t.startedAt,t.endedAt][i]);li.append(time);el('steps').append(li)});
+ el('invoice').value=t.invoice;el('reload').hidden=false;el('result').hidden=false;el('msg').textContent='';
+ }catch{if(id===version)el('msg').textContent='เชื่อมต่อระบบไม่ได้ กรุณาลองอีกครั้ง'}
+ finally{clearTimeout(timer);if(id===version)el('reload').disabled=false}
+}
+el('lookup').onsubmit=e=>{e.preventDefault();loadStatus()};
+el('invoice').oninput=reset;
+el('reload').onclick=()=>loadStatus();
+function oldLink(){const key=readKey(location.hash);if(key&&key.length<=96){history.replaceState(null,'',location.pathname);loadStatus(key)}}
+window.addEventListener('hashchange',oldLink);oldLink();
+</script></body></html>

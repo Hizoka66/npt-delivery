@@ -124,7 +124,7 @@ function showDriver(){
 driverShell(B('← กลับไปที่งาน','driver-back','subtle')+items+end);
 }
 function dstatus(rows){if(!rows.length||rows.every(j=>j.status==='PENDING'))return 'PENDING';if(rows.every(j=>j.closedAt||j.status==='DONE'||j.status==='FAILED'))return rows.some(j=>j.status==='FAILED')?'FAILED':'DONE';return 'IN_TRANSIT';}
-const shortLink=j=>{const u=new URL(location.href);u.hash='track='+encodeURIComponent(j.trackingToken||'');return u.href;};
+const shortLink=()=>new URL('./index2.html',location.href).href;
 function grid(headers,rows,paging=true){
  const n=rows.length;let bar='';
  if(paging&&n>50){pg=Math.min(pg,Math.floor((n-1)/50));bar='<div class="row">'+(pg?B('ก่อนหน้า','pg','',pg-1):'')+E(pg*50+1)+'–'+E(Math.min(n,pg*50+50))+' / '+E(n)+(n>pg*50+50?B('ถัดไป','pg','',pg+1):'')+'</div>';rows=rows.slice(pg*50,pg*50+50)}
@@ -176,7 +176,7 @@ function results(){
   }));
  }
  if(page==='Tracking'){
-  return grid(['Invoice','Customer','Delivery','Status','Tracking Link'],jobs.filter(j=>matches(q,j.invoice,j.customer,cust(j.customer).name)).map(j=>[E(j.invoice),E(cust(j.customer).name),thai(j.date),tag(j.status),actions(B('คัดลอกลิงก์','copy-link','subtle',j.id),'<a class="btn" href="'+E(shortLink(j))+'" target="_blank" rel="noopener noreferrer">เปิด ↗</a>')]));
+  return grid(['Invoice','Customer','Delivery','Status','Tracking Link'],jobs.filter(j=>matches(q,j.invoice,j.customer,cust(j.customer).name)).map(j=>[E(j.invoice),E(cust(j.customer).name),thai(j.date),tag(j.status),actions(B('คัดลอกลิงก์กลาง','copy-link','subtle',j.id),'<a class="btn" href="'+E(shortLink())+'" target="_blank" rel="noopener noreferrer">เปิด ↗</a>')]));
  }
  const drvs=groupDrivers().filter(u=>jobs.some(j=>j.status==='IN_TRANSIT'&&j.driverId===u.id)).filter(u=>matches(q,u.name,u.plate,...jobs.filter(j=>j.driverId===u.id).map(j=>j.shipment)));
  return '<div class="cols"><section class="card stack"><h3>แผนที่การจัดส่ง</h3><div class="map"><iframe referrerpolicy="no-referrer" title="แผนที่ภาพรวมกรุงเทพ" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=100.35%2C13.62%2C100.73%2C13.92&amp;layer=mapnik"></iframe></div><small>แผนที่ภาพรวม ไม่ส่งพิกัดคนขับไปยังแผนที่จนกดเปิดลิงก์รายคน</small></section><section class="card stack"><h3>Driver ที่กำลังจัดส่ง ('+drvs.length+')</h3>'+
@@ -407,8 +407,8 @@ document.addEventListener('click',async ev=>{
   else if(act==='archive')confirmAction('เก็บรายการถาวร','รายการจะไม่แสดงในหน้าปัจจุบัน กดยืนยันเพื่อดำเนินการ','archive',arg);
   else if(act==='copy-link'){
    const j=(data.jobs||[]).find(j=>j.id===arg);if(!j)return;
-   try{await navigator.clipboard.writeText(shortLink(j));notice('คัดลอกลิงก์ติดตามแล้ว');}
-   catch{openDialog('คัดลอกลิงก์ติดตาม',textField('Tracking Link','tracking',shortLink(j),'readonly'));const field=$('#dialog input');field.select();}
+   try{await navigator.clipboard.writeText(shortLink());notice('คัดลอกลิงก์หน้าค้นหาแล้ว');}
+   catch{openDialog('คัดลอกลิงก์ติดตาม',textField('Tracking Link','tracking',shortLink(),'readonly'));const field=$('#dialog input');field.select();}
   }
   else if(act==='export')exportJobs();
   else if(act==='gps-once')gpsOnce();
@@ -483,7 +483,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(videoSt
 window.addEventListener('pagehide',()=>{stopGps();stopCamera();});
 (async()=>{
  const h=new URLSearchParams(location.hash.slice(1));scanToken=h.get('track')||'';
- if(scanToken){screen='customer';render();try{trackResult=await api('track',{token:scanToken});submittedInvoice=trackResult.invoice;render();}catch(e){notice(e.message);}return;}
+ if(scanToken){location.replace('./index2.html#track='+encodeURIComponent(scanToken));return;}
  if(token){try{await refresh(false);screen=data.me.role==='admin'?'admin':'driver';}catch{account('');}}
  render();
  refreshTimer=setInterval(()=>{if(token&&screen==='admin'&&page==='GPS Tracking'&&!document.hidden&&!dlg.open&&!processing)api('live').then(g=>{if(screen!=='admin')return;data.gps=g;if(page==='GPS Tracking'&&$('#results'))$('#results').innerHTML=results();}).catch(()=>{});},30000);
