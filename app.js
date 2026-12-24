@@ -118,7 +118,7 @@ function showDriver(){
  else if(formMode==='FAILED')end='<form id="finish-failed" class="card stack"><div class="row space"><b class="danger">ส่งงานไม่สำเร็จ</b>'+B('← เปลี่ยน','finish-form')+'</div>'+txt('เหตุผลที่ส่งไม่สำเร็จ *','note','','required maxlength="1000"')+'<button class="btn red wide">ส่งงาน (ไม่สำเร็จ)</button></form>';
  else end='<form id="finish-ok" class="card stack"><div class="row space"><h3>สถานะการรับเอกสาร</h3>'+B('← เปลี่ยน','finish-form')+'</div>'+Object.entries(D.returns).map(([k,v])=>'<label class="choice"><input type="radio" name="returnStatus" value="'+k+'" required>'+E(v)+'</label>').join('')+'<div id="ret-extra"></div><button class="btn green wide">✓ ส่งงาน</button></form>';
  if(end.includes('<form')){
- const checklist=formMode==='DONE'?'<h3>เลือกเอกสารที่ได้รับจริง</h3>'+docs.map((d,i)=>'<label class="choice"><input type="checkbox" name="doc" value="'+i+'">'+E(d)+'</label>').join('')+(docs.length?'':'ยังไม่กำหนดชุดเอกสาร โปรดระบุในหมายเหตุ'):'';
+ const checklist=formMode==='DONE'?'<div id="doc-list" class="stack"><h3>เลือกเอกสารที่ได้รับจริง</h3>'+docs.map((d,i)=>'<label class="choice"><input type="checkbox" name="doc" value="'+i+'">'+E(d)+'</label>').join('')+(docs.length?'':'ยังไม่กำหนดชุดเอกสาร โปรดระบุในหมายเหตุ')+'</div>':'';
  end=end.replace(/<button class="btn (green|red) wide">/,m=>checklist+(!j.plant?plantField('ต้นทาง *','plant'):'')+'<small>เมื่อยืนยัน ระบบจะขอพิกัดสำหรับ Invoice นี้</small><div id="gpsMissing"></div>'+m);
 }
 driverShell(B('← กลับไปที่งาน','driver-back','subtle')+items+end);
@@ -318,6 +318,8 @@ async function scanRaw(raw){
   const plant=form.elements.plant.value;
   if(!plant)throw Error('เลือก Plant แล้วกดรับงานจาก QR');
   const choices=Object.fromEntries([...form.querySelectorAll('#choices select')].map(x=>[x.name,x.value]));
+  // SAP pads unused invoice slots with trailing delimiters.
+  if(raw.length<=8192)raw=raw.trim().replace(/[$]{2,}$/,'$');
   const o=await api('scan',{raw,plant,choices});
   if(o.choices){if(!Object.keys(choices).length)$('#choices').innerHTML=o.choices.map(c=>sl(c.alias+' · Invoice '+c.invoice,c.invoice,opt('','ยืนยันรหัสลูกค้า')+c.options.map(x=>opt(x.id,x.name+' · '+x.code)).join(''))).join('');scanStatus('ชื่อซ้ำ กรุณาเลือกรหัสให้ตรงใบส่งของ',true);return;}dlg.close();selected='';formMode='';await refresh();
   notice('อ่าน '+o.read+' • สร้างใหม่ '+o.created+' • รับงานเดิม '+o.assigned+' • มีแล้ว '+o.existing+' • ข้าม '+o.blocked);
@@ -427,7 +429,14 @@ document.addEventListener('change',ev=>{
  else if(el.id==='dash-end'&&el.value){dash.end=el.value<dash.date?dash.date:el.value;refresh().catch(e=>notice(e.message));}
  else if(el.id==='job-status'||el.id==='job-return'){pg=0;filters[el.id==='job-status'?'jobStatus':'jobReturn']=el.value;$('#results').innerHTML=results();}
  else if(el.name==='returnStatus'){
+  const list=$('#doc-list',el.form), full=el.value==='FULL';
+  const boxes=list.querySelectorAll('input[name="doc"]');
+  if(full||list.hidden)boxes.forEach(box=>box.checked=full);
+  list.hidden=full;
+  list.style.display=full?'none':'';
   $('#ret-extra').innerHTML=el.value==='PARTIAL'?txt('หมายเหตุ *','note','','required maxlength="1000"'):el.value==='HANDOFF'?sl('พนักงานขับรถที่รับมอบ *','receiverId',opt('','เลือกพนักงานขับรถ')+groupDrivers().filter(u=>u.id!==data.me?.id).map(u=>opt(u.id,u.name+(u.plate?' · '+u.plate:''))).join('')):'';
+  if(full)$('#ret-extra').textContent=boxes.length?'รับครบทั้ง '+boxes.length+' รายการ':'ยังไม่ได้กำหนดรายการเอกสาร กรุณาแจ้งผู้ดูแล';
+  el.form.querySelector('button.green').disabled=full&&!boxes.length;
   const rece=$('#ret-extra select');if(rece)rece.required=true;
  }
 });
@@ -446,9 +455,9 @@ document.addEventListener('submit',async ev=>{
    submittedInvoice=b.invoice.trim();trackResult=null;
    try{trackResult=await api('track',{invoice:submittedInvoice,token:scanToken});}finally{render();}
   }else if(formId==='finish-ok'||formId==='finish-failed'){
+   const checked=new FormData(f).getAll('doc');
    const currentId=selected;const position=b.gpsReason?null:await positionNow();
    if(!f.isConnected||currentId!==selected)return; if(!position&&!b.gpsReason){$('#gpsMissing').innerHTML=txt('อ่าน GPS ไม่ได้ ระบุเหตุผลเพื่อส่งโดยไม่มีพิกัด หรือกดยืนยันเพื่อลองใหม่','gpsReason');return;}
-   const checked=new FormData(f).getAll('doc');
    const v=await api('finish',{...b,checked,position,id:selected,outcome:formId==='finish-ok'?'DONE':'FAILED'});
    saved=true;if(v.status==='DONE')selected='';formMode='';await refresh();if(!data.jobs.some(j=>j.status==='IN_TRANSIT'))stopGps();notice(v.status==='DONE'?'บันทึกการส่งงานแล้ว':'บันทึกเหตุผลที่ส่งไม่สำเร็จแล้ว');
   }else if(formId==='confirm-action'){
